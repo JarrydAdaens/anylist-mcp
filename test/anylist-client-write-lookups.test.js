@@ -44,6 +44,11 @@ describe('AnyListClient write lookups', () => {
     client.client = fakeLibrary(account);
   });
 
+  it('does not silently create a partial collection', async () => {
+    await assert.rejects(client.createRecipeCollection('Dinner', ['Cake', 'Missing']), /Missing/);
+    assert.deepEqual(client.client.saved, []);
+  });
+
   it('updates a recipe when nothing has been read yet', async () => {
     const result = await client.updateRecipe('cake', { servings: '8' });
     assert.equal(result.name, 'Cake');

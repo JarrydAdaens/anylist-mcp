@@ -813,7 +813,8 @@ class AnyListClient {
         const recipes = await this.client.getRecipes(true);
         for (const rName of recipeNames) {
           const r = findByNameOrId(recipes, rName);
-          if (r) recipeIds.push(r.identifier);
+          if (!r) throw new Error('Recipe not found: ' + rName);
+          if (!recipeIds.includes(r.identifier)) recipeIds.push(r.identifier);
         }
       }
       const collection = await this.client.createRecipeCollection({ name, recipeIds });
