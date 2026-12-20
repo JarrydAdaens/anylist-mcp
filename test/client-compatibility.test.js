@@ -61,7 +61,8 @@ test('refresh waits for an in-flight sync after its stale flag clears', async ()
   const c = new AnyList({ email: 'test', password: 'test', credentialsFile: null, userDataFile: null });
   c._userData.loadedOnce = true;
   c._webSocketOpen = true;
-  const { promise, resolve } = Promise.withResolvers();
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
   c._userDataRequest = promise.finally(() => { c._userDataRequest = null; });
   let done = false;
   const read = c._getUserData(true).then(() => { done = true; });

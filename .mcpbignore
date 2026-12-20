@@ -8,3 +8,14 @@ test-anylist-client-unit.js
 API-DISCOVERY.md
 CHANGELOG.md
 *.mcpb
+# Exclude local credentials and user data from desktop bundles.
+.env.*
+/data/
+/config/
+/allowed-emails.txt
+/windows/
+.anylist_credentials
+.anylist_user_data.json
+*.db
+*.db-wal
+*.db-shm
