@@ -56,13 +56,14 @@ describe("createSessionStore", () => {
     assert.equal(entry.closed, false);
   });
 
-  it("keeps a session that is in use", async () => {
+  it("keeps a session that is in use", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
     const store = createSessionStore({ idleMs: 80 });
     const entry = await connectedEntry("user-a");
     store.set("sid1", entry);
 
     for (let i = 0; i < 4; i++) {
-      await sleep(40);
+      t.mock.timers.tick(40);
       assert.equal(store.get("sid1", "user-a"), entry);
     }
     assert.equal(entry.closed, false);
