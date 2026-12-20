@@ -1,5 +1,5 @@
 # Stage 1: Install dependencies
-FROM node:22-alpine AS deps
+FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package*.json ./
 COPY anylist-js/lib/ ./anylist-js/lib/
@@ -7,7 +7,7 @@ COPY scripts/prepare-client.mjs ./scripts/
 RUN apk add --no-cache python3 make g++ && npm ci --omit=dev
 
 # Stage 2: Runtime image
-FROM node:22-alpine AS runtime
+FROM node:24-alpine AS runtime
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
