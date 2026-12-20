@@ -1,5 +1,13 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import FormData from 'form-data';
+
+// AnyList uses UUIDv5 without hyphens for group assignments and rules.
+export function categoryKey(name, namespace) {
+  const hash = createHash('sha1').update(Buffer.from(namespace, 'hex')).update(name).digest();
+  hash[6] = (hash[6] & 15) | 0x50;
+  hash[8] = (hash[8] & 63) | 0x80;
+  return hash.subarray(0, 16).toString('hex');
+}
 
 const key = s => s.trim().toLowerCase();
 const same = (a, b) => key(a) === key(b);
@@ -130,7 +138,8 @@ export function planEdits({ list, items }, patches) {
       if (!found) throw new Error('Unknown category_id: ' + patch.category_id);
       const group = found.group.identifier;
       const assignments = (item.categoryAssignments || []).filter(a => a.categoryGroupId !== group);
-      assignments.push({ identifier: randomUUID(), categoryGroupId: group, categoryId: patch.category_id });
+      const identifier = categoryKey(group, '08e5c5bdcd694454a1ffd611b6d9abc0');
+      assignments.push({ identifier, categoryGroupId: group, categoryId: patch.category_id });
       want.category_id = patch.category_id;
       add('update-list-item-category-assignment', { listItem: { ...item, categoryAssignments: assignments } });
     }

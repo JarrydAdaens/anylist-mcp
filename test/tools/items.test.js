@@ -141,6 +141,10 @@ test('custom categories retain assignments from other groups', async t => {
   list.categoryGroups = [{ identifier: 'food', categories: [{ identifier: 'cheese' }] }];
   items[0].categoryAssignments = [{ categoryGroupId: 'other', categoryId: 'cold' }];
   const { operations } = planEdits({ list, items }, [{ item_id: 'i', category_id: 'cheese' }]);
+  const stable = operations[0].listItem.categoryAssignments[1].identifier;
+  assert.match(stable, /^[a-f0-9]{12}5[a-f0-9]{19}$/);
+  const again = planEdits({ list, items }, [{ item_id: 'i', category_id: 'cheese' }]);
+  assert.equal(again.operations[0].listItem.categoryAssignments[1].identifier, stable);
   assert.deepEqual(operations[0].listItem.categoryAssignments.map(a => a.categoryId), ['cold', 'cheese']);
   assert.deepEqual(operations[0].listItem.photoIds, ['photo']);
 });
