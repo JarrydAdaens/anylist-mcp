@@ -1,4 +1,5 @@
 import AnyList from '../.anylist-client/index.js';
+import { saveItems } from './shopping-items.js';
 import { normalizeRecipe } from './recipe-normalizer.js';
 
 class AnyListClient {
@@ -87,10 +88,10 @@ class AnyListClient {
       credentialsFile: null
     });
 
-    // Authenticate
-    await client.login();
-
+    // A rejected initial sync must not leave a socket reconnecting in the background.
+    await client.login(false);
     await client.getLists();
+    client._setupWebSocket();
     this.client = client;
   }
 
@@ -107,8 +108,6 @@ class AnyListClient {
     }));
   }
 
-  // The legacy quantity operation leaves the app's displayed rawQuantity unchanged.
-  // A full replacement can lose photos and recipe links. Preserve existing entries.
   async addItem(itemName, quantity = null, notes = null, category = "other", store = null) {
     if (!this.targetList) {
       const error = new Error('Not connected to any list. Call connect() first.');
@@ -117,18 +116,21 @@ class AnyListClient {
 
     try {
       // First, check if item already exists
-      const existingItem = this.targetList.getItemByName(itemName);
+      const matches = this.targetList.items.filter(i => i.name.trim().toLowerCase() === itemName.trim().toLowerCase());
+      const active = matches.filter(i => !i.checked);
+      const candidates = active.length ? active : matches;
+      if (candidates.length > 1) throw new Error('Multiple matches. Use find_items and save_items with item_id.');
+      const [existingItem] = candidates;
 
       if (existingItem) {
-        const current = String(existingItem.quantity || "1").trim();
-        if (quantity != null && String(quantity).trim() !== current) {
-          throw new Error("Change the quantity of an existing item in AnyList. No changes made.");
-        }
-        if (existingItem.checked || notes !== null) {
-          if (existingItem.checked) existingItem.checked = false;
-          if (notes !== null) existingItem.details = notes;
-          await existingItem.save();
-        }
+        const [result] = await saveItems(this, this.targetList.name, [{
+          item_id: existingItem.identifier, checked: false,
+          quantity: quantity ?? undefined, notes: notes ?? undefined,
+          stores: store ? [store] : undefined,
+          category: category === 'other' ? undefined : category
+        }]);
+        if (result.mismatches.length) throw new Error('Unverified fields: ' + result.mismatches.join(', '));
+        return;
       } else {
         // Item doesn't exist, create new one
         const itemOptions = { name: itemName };
@@ -258,8 +260,8 @@ class AnyListClient {
         if (includeNotes && item.details) {
           result.note = item.details;
         }
-        const store = (this.targetList.stores || []).find(s => s.identifier === item.storeIds?.[0]);
-        result.store = store ? store.name : null;
+        result.store = (this.targetList.stores || []).filter(s => item.storeIds?.includes(s.identifier))
+          .map(s => s.name).join(', ') || null;
         
         return result;
       });

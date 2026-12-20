@@ -58,6 +58,14 @@
       "description": "Manage shopping lists and items — list all lists, view/add/check off/delete items, get favorites and recents"
     },
     {
+      "name": "find_items",
+      "description": "Search groceries including checked history, item IDs and native shopping fields"
+    },
+    {
+      "name": "save_items",
+      "description": "Edit, reactivate or create groceries in batches with read-back verification"
+    },
+    {
       "name": "recipes",
       "description": "Manage recipes — browse, search, view full details, create, and delete recipes"
     },

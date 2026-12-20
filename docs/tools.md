@@ -1,6 +1,42 @@
 # Tool Reference
 
-Functionality is organized into **5 domain-grouped tools**. Every domain tool takes an `action` enum plus action-specific parameters.
+Use `find_items` and `save_items` for detailed grocery edits. The original `shopping` tool still handles list management, favorites, recents and deletion.
+
+## `find_items`
+
+Search the configured list or specify `list_name`. The result includes available stores, categories and stable item IDs. Each search term matches a substring of a name, barcode or description. Checked-off items are included by default.
+
+```json
+{ "name": "find_items", "arguments": { "queries": ["milk", "flour", "salsa"] } }
+```
+
+Omit `queries` to browse. Use `include_checked: false` to see active items only. Use `item_ids` for exact lookups. Pages default to 40 rows and accept a `limit` up to 100. Pass `next_offset` as `offset` until it returns null.
+
+## `save_items`
+
+Send 1–100 edits with an optional `list_name`. Search first for equivalent names. Prefer an existing active entry, then reactivate a checked-off entry by ID. Supply either `item_id` or an exact case-insensitive `name`. Name selection prefers an active match and rejects ties. Missing IDs always fail. A missing name creates an entry only with explicit `create_if_missing: true`.
+
+```json
+{
+  "name": "save_items",
+  "arguments": {
+    "items": [
+      { "item_id": "milk-id", "checked": false, "quantity": 2, "package_size": "3 L" },
+      { "item_id": "salsa-id", "quantity": 2, "notes": "Mild" },
+      { "item_id": "bars-id", "stores": ["Market", "Shop"], "prices": [{"store": "Shop", "amount": 4.5}] },
+      { "name": "Plain flour", "create_if_missing": true, "checked": false, "quantity": 1, "package_size": "1 kg", "category": "cooking-and-baking" }
+    ]
+  }
+}
+```
+
+Omitted fields stay unchanged. Set `checked` to false to reactivate or true to check off. Use `new_name` to rename, `category` for a system category or `category_id` for a list category. Use `notes` for brand or type. Send `barcode` as digits in a string to preserve leading zeros. Empty strings clear notes and barcodes. Null clears quantity or package size.
+
+`stores` replaces all assignments. Include existing stores you want to keep. An empty array clears them. Prices change independently for each supplied store. Omit the store for a general price. Send a numeric `amount` and optional `details`, or a null amount to remove that price.
+
+The server validates the batch before sending it, then reads back the affected items. A nonempty `mismatches` array identifies fields that failed verification. A write failure can leave partial changes. Search again before retrying.
+
+## Basic list example
 
 ```json
 { "name": "shopping", "arguments": { "action": "add_item", "name": "Milk", "quantity": 2 } }
@@ -31,7 +67,7 @@ Manage shopping lists and items.
 | `notes` | string | No | Item notes (add_item only) |
 | `include_checked` | boolean | No | Include checked-off items (list_items only) |
 | `include_notes` | boolean | No | Include item notes in output (list_items only) |
-| `store_name` | string | No | Filter items by store (add_items, set_item_category only) |
+| `store_name` | string | No | Assign a single store. Use `save_items` for multiple stores. |
 | `category` | string | No | Category for item (add_item only) |
 
 **Actions:**

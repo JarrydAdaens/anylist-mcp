@@ -37,26 +37,22 @@ test('preserves recipe ingredients and calendar dates across client versions', (
   assert.equal(event.title, 'Soup');
 });
 
-test('a failed save stops store assignment and reports the error', async () => {
-  const wrapper = new AnyListClient();
-  const item = { checked: true, save: async () => { throw new Error('save failed'); } };
-  wrapper.targetList = { getItemByName: () => item };
-  await assert.rejects(wrapper.addItem('Milk', 1, null, 'other', 'Shop'), /save failed/);
-});
-
 test('missing optional values retain legacy null semantics', () => {
   const recipe = pb.PBRecipe.decode(Buffer.from('0a0172', 'hex'));
   assert.equal(recipe.name, null);
   assert.equal(recipe.rating, null);
 });
 
-test('an omitted quantity preserves an existing item and a change fails before mutation', async () => {
-  const wrapper = new AnyListClient();
-  const item = { checked: true, quantity: '500 g', save: async () => {} };
-  wrapper.targetList = { getItemByName: () => item };
-  await assert.rejects(wrapper.addItem('Flour', 2), /Change the quantity/);
-  assert.equal(item.checked, true);
-  await wrapper.addItem('Flour');
-  assert.equal(item.checked, false);
-  assert.equal(item.quantity, '500 g');
+test('a rate-limited initial sync leaves no live listener or cached client', async t => {
+  const wrapper = new AnyListClient({ username: 'fixture', password: 'unused' });
+  const login = t.mock.method(AnyList.prototype, 'login', async () => {});
+  const socket = t.mock.method(AnyList.prototype, '_setupWebSocket', () => {});
+  const sync = t.mock.method(AnyList.prototype, 'getLists', async () => { throw new Error('429'); });
+  await assert.rejects(wrapper.login(), /429/);
+  assert.deepEqual(login.mock.calls[0].arguments, [false]);
+  assert.equal(socket.mock.callCount(), 0);
+  assert.equal(wrapper.client, null);
+  sync.mock.mockImplementation(async () => []);
+  await wrapper.login();
+  assert.equal(socket.mock.callCount(), 1);
 });

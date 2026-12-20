@@ -3,14 +3,14 @@ import { textResponse, errorResponse } from "./helpers.js";
 import { createElicitationHelpers } from "./elicitation.js";
 
 // Default categories recognized by anylist.
-const valid_categories = ["baby","bakery","beverages","breakfast-and-cereal","condiments-oils-and-salad-dressings",
+export const valid_categories = ["baby","bakery","beverages","breakfast-and-cereal","condiments-oils-and-salad-dressings",
   "cooking-and-baking","dairy","frozen-foods","grains-pasta-and-side-dishes",
   "health-and-personal-care","household-and-cleaning","meat","pet-supplies",
   "produce","seafood","snacks-cookies-and-candy","soups-and-canned-goods",
   "wine-beer-spirits","other"];
 
 function buildDescription(stores) {
-  const base = `Manage AnyList shopping lists and items. Actions:
+  const base = `Manage AnyList shopping lists and items. Prefer find_items then save_items for grocery requests, duplicate names, quantities, package sizes, prices, barcodes and multiple stores. Actions:
 - list_lists: Show all lists with item counts
 - list_items: Show items on a list (grouped by category)
 - add_item: Add an item to a list
@@ -89,7 +89,7 @@ export function register(server, getClient) {
           store_name: z.string().optional(),
         })
       ])).optional().describe("Items to add (add_items only). Each entry is either a plain item name or an object with name/quantity/notes/category/store_name"),
-      quantity: z.union([z.number().min(1), z.string().min(1)]).optional().describe("Item quantity, e.g. 2 or \"500 g\" (defaults to 1 for new items, omit for existing items)"),
+      quantity: z.union([z.number().min(1), z.string().min(1)]).optional().describe("Count of packages. Use save_items for package size or existing items."),
       notes: z.string().optional().describe("Notes for the item (add_item only)"),
       include_checked: z.boolean().optional().describe("Include checked-off items (list_items only, default false)"),
       include_notes: z.boolean().optional().describe("Include notes for each item (list_items only, default false)"),

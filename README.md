@@ -8,7 +8,10 @@ Two deployment modes:
 
 ## Tools Overview
 
-The MCP server provides **5 domain-grouped tools** rather than 18+ individual ones:
+The MCP server provides seven tools.
+
+- **find_items** — Search active and checked-off groceries with IDs, package sizes, prices, stores and barcodes
+- **save_items** — Edit or reactivate existing groceries and create missing items in one verified batch
 
 - **shopping** — Manage shopping lists and items: add, check off, delete, organize by category and store, and browse favorites
 - **recipes** — Browse, create, and import recipes from URLs; includes ingredient and step parsing
@@ -46,8 +49,8 @@ Codex starts a stdio process with no published ports. Try `shopping` with
 `action = "list_lists"` first. Use a separate test list for the first write.
 Deletes require interactive confirmation. Clients without form elicitation
 cannot delete. For an existing recipe, use `update` to keep its links.
-Change existing item quantities in AnyList itself. Omitting quantity keeps
-the original value when reactivating an item.
+Use `find_items` and `save_items` to edit existing quantities. Omitting quantity
+keeps the original value when reactivating an item.
 
 ## Installation: Claude Desktop
 
