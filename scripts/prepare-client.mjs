@@ -29,3 +29,12 @@ replace('recipe-collection.js', 'async performOperation(handlerId)', 'async perf
 replace('recipe-collection.js', 'this._encode()', 'this._encode(recipeIds)');
 replace('recipe-collection.js', "this.performOperation('remove-recipes-from-collection')",
   "this.performOperation('remove-recipes-from-collection', [recipeId])");
+
+// anylist-js #21. Surface the heading flag already present in the wire data.
+replace('ingredient.js', 'get rawIngredient()', `get isHeading() { return this._isHeading; }
+  set isHeading(value) {
+    this._isHeading = value;
+    this._fieldsToUpdate.push('isHeading');
+  }
+
+  get rawIngredient()`);

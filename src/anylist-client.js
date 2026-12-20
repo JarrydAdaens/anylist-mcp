@@ -482,7 +482,7 @@ class AnyListClient {
           name: i.name || null,
           quantity: i.quantity || null,
           note: i.note || null,
-          isHeading: Boolean(i.isHeading ?? i.toJSON?.().isHeading),
+          isHeading: Boolean(i.isHeading),
         })) : [],
         photoUrls: recipe.photoUrls || [],
         photoIds: recipe.photoIds || [],

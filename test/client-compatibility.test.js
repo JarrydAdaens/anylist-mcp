@@ -89,3 +89,11 @@ test('a native recipe save carries one complete operation', async () => {
   assert.equal(sent.operations[0].recipe.name, 'Soup');
   assert.equal(sent.operations[0].recipe.ingredients[0].isHeading, true);
 });
+
+test('headings survive both reading and changing an ingredient', async () => {
+  const { default: Ingredient } = await import('../.anylist-client/ingredient.js');
+  const line = new Ingredient({ name: 'Sauce', isHeading: true }, { protobuf: pb });
+  assert.equal(line.isHeading, true);
+  line.isHeading = false;
+  assert.equal(line._encode().isHeading, false);
+});
