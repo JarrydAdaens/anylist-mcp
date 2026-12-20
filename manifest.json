@@ -58,6 +58,10 @@
       "description": "Manage shopping lists and items — list all lists, view/add/check off/delete items, get favorites and recents"
     },
     {
+      "name": "categories",
+      "description": "List, create, rename and assign shopping categories"
+    },
+    {
       "name": "find_items",
       "description": "Search groceries including checked history, item IDs and native shopping fields"
     },

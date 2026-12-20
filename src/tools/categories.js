@@ -1,0 +1,57 @@
+import { z } from 'zod';
+import { saveItems } from '../shopping-items.js';
+import { errorResponse, textResponse } from './helpers.js';
+import { createElicitationHelpers } from './elicitation.js';
+
+const key = s => s?.trim().toLowerCase();
+
+export function selectCategory(list, name, groupId) {
+  const matches = list.categoryGroups.filter(g => !groupId || g.identifier === groupId)
+    .flatMap(g => g.categories.filter(c => key(c.name) === key(name)));
+  if (matches.length !== 1) throw new Error('Unknown or ambiguous category. Check list_categories and group_id.');
+  return matches[0];
+}
+
+export function register(server, getClient) {
+  const { elicitListName } = createElicitationHelpers(server);
+  const label = z.string().trim().min(1).optional();
+  server.registerTool('categories', {
+    title: 'Shopping categories',
+    description: 'List category groups, create or rename a category, or assign an existing item by ID. Use group_id for lists with multiple groups.',
+    inputSchema: {
+      action: z.enum(['list_categories', 'create_category', 'rename_category', 'set_item_category']),
+      list_name: label, group_id: label, category_name: label, new_name: label, item_id: label
+    }
+  }, async ({ action, list_name, group_id, category_name, new_name, item_id }) => {
+    try {
+      const client = (await getClient()).forRequest();
+      const list = await client.connect(list_name, elicitListName);
+      if (action === 'list_categories') {
+        const data = { list_name: list.name, groups: list.categoryGroups };
+        return { ...textResponse(JSON.stringify(data)), structuredContent: data };
+      }
+      if (!category_name) throw new Error('Specify category_name.');
+      const current = action === 'create_category' ? null : selectCategory(list, category_name, group_id);
+      if (action === 'set_item_category') {
+        if (!item_id) throw new Error('Use find_items and specify item_id.');
+        const [saved] = await saveItems(client, list.name, [{ item_id, category_id: current.identifier }]);
+        if (saved.mismatches.length) throw new Error('Category assignment unverified.');
+        return textResponse(JSON.stringify(saved));
+      }
+      const groups = list.categoryGroups.filter(g => !(group_id || current) ||
+        g.identifier === (group_id || current.categoryGroupId));
+      if (groups.length !== 1) throw new Error('Specify a valid group_id.');
+      const name = current ? new_name : category_name;
+      if (!name || groups[0].categories.some(c => key(c.name) === key(name))) {
+        throw new Error('Provide a unique category name.');
+      }
+      const changed = current ? await list.renameCategory(current.identifier, name)
+        : await list.createCategory({ name, categoryGroupId: groups[0].identifier });
+      const fresh = await client.connect(list.name);
+      if (fresh.identifier !== list.identifier || fresh.findCategory(changed.identifier)?.category.name !== name) {
+        throw new Error('Change unverified. Check categories before retrying.');
+      }
+      return textResponse(JSON.stringify(changed));
+    } catch (error) { return errorResponse(error.message); }
+  });
+}

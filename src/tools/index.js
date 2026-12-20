@@ -1,3 +1,4 @@
+import { register as registerCategories } from './categories.js';
 import { register as registerHealth } from "./health.js";
 import { register as registerShopping } from "./shopping.js";
 import { register as registerItems } from "./items.js";
@@ -18,6 +19,7 @@ export function registerAllTools(server, getClient) {
   registerHealth(server, getClient);
   registerShopping(server, getClient);
   registerItems(server, getClient);
+  registerCategories(server, getClient);
   registerRecipes(server, getClient);
   registerMealPlan(server, getClient);
   registerRecipeCollections(server, getClient);
