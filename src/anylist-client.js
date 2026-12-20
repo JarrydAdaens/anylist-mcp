@@ -1,4 +1,4 @@
-import AnyList from '../anylist-js/lib/index.js';
+import AnyList from '../.anylist-client/index.js';
 import { normalizeRecipe } from './recipe-normalizer.js';
 
 class AnyListClient {
@@ -12,7 +12,7 @@ class AnyListClient {
     this.targetList = null;
     this._username = username || null;
     this._password = password || null;
-    this.defaultListName = defaultListName || null;
+    this.defaultListName = defaultListName || process.env.ANYLIST_LIST_NAME || null;
   }
 
   async connect(listName = null) {
@@ -22,13 +22,11 @@ class AnyListClient {
 
     if (!username || !password) {
       const error = new Error('Missing AnyList credentials. Provide username and password.');
-      console.error(error.message);
       throw error;
     }
 
     if (!targetListName) {
       const error = new Error('No list name provided and no default list configured');
-      console.error(error.message);
       throw error;
     }
 
@@ -44,22 +42,18 @@ class AnyListClient {
       }
 
       // Find the target list
-      console.error(`Looking for list: "${targetListName}"`);
       this.targetList = this.client.getListByName(targetListName);
 
       if (!this.targetList) {
         const error = new Error(`List "${targetListName}" not found. Available lists: ${this.getAvailableListNames().join(', ')}`);
-        console.error(error.message);
         throw error;
       }
 
-      console.error(`Connected to list: "${this.targetList.name}"`);
 
       return true;
 
     } catch (error) {
       const wrappedError = new Error(`Failed to connect to AnyList: ${error.message}`);
-      console.error(wrappedError.message);
       throw wrappedError;
     }
   }
@@ -82,7 +76,6 @@ class AnyListClient {
       return true;
     } catch (error) {
       const wrappedError = new Error(`Failed to connect to AnyList: ${error.message}`);
-      console.error(wrappedError.message);
       throw wrappedError;
     }
   }
@@ -90,13 +83,12 @@ class AnyListClient {
   async _authenticate(username, password) {
     const client = new AnyList({
       email: username,
-      password: password
+      password,
+      credentialsFile: null
     });
 
     // Authenticate
-    console.error(`Connecting to AnyList as ${username}...`);
     await client.login();
-    console.error('Successfully authenticated with AnyList');
 
     await client.getLists();
     this.client = client;
@@ -115,18 +107,11 @@ class AnyListClient {
     }));
   }
 
-  // Known limitation: quantity only sticks for NEW items (set via _encode during
-  // creation, below). For an existing item we fall back to existingItem.save(),
-  // which emits a `set-list-item-quantity` op — that handler does NOT populate
-  // quantityPb.rawQuantity, so the AnyList apps render no quantity change even
-  // though this server reports success. Fixing it needs a full `update-list-item`
-  // op (see Item.assignToCustomCategory), which is unsafe until Item._encode
-  // round-trips recipeId / rawIngredient / prices / photoIds. Workaround for
-  // callers: delete the item and re-add it with the new quantity.
-  async addItem(itemName, quantity = 1, notes = null, category = "other", store = null) {
+  // The legacy quantity operation leaves the app's displayed rawQuantity unchanged.
+  // A full replacement can lose photos and recipe links. Preserve existing entries.
+  async addItem(itemName, quantity = null, notes = null, category = "other", store = null) {
     if (!this.targetList) {
       const error = new Error('Not connected to any list. Call connect() first.');
-      console.error(error.message);
       throw error;
     }
 
@@ -135,29 +120,14 @@ class AnyListClient {
       const existingItem = this.targetList.getItemByName(itemName);
 
       if (existingItem) {
-        // Item exists - check if it's checked (completed)
-
-        if (existingItem.checked) {
-          // Uncheck the item to make it active again
-          existingItem.checked = false;
-          existingItem.quantity = quantity; // Update quantity if needed
-          if (notes !== null) {
-            existingItem.details = notes;
-          }
-
-          console.error(`Unchecked existing item: ${existingItem.name}`);
-          existingItem.save();
-        } else {
-
-          // Item already exists and is unchecked, no action needed
-          console.error(`Item "${itemName}" already exists and is active`);
-          existingItem.quantity = quantity;
-          if (notes !== null) {
-            existingItem.details = notes;
-          }
-          // Category not used if item already has a category
-
-          existingItem.save();
+        const current = String(existingItem.quantity || "1").trim();
+        if (quantity != null && String(quantity).trim() !== current) {
+          throw new Error("Change the quantity of an existing item in AnyList. No changes made.");
+        }
+        if (existingItem.checked || notes !== null) {
+          if (existingItem.checked) existingItem.checked = false;
+          if (notes !== null) existingItem.details = notes;
+          await existingItem.save();
         }
       } else {
         // Item doesn't exist, create new one
@@ -177,8 +147,6 @@ class AnyListClient {
 
         const newItem = this.client.createItem(itemOptions);
         await this.targetList.addItem(newItem);
-
-        console.error(`Added new item: ${newItem.name}`);
       }
 
       if (store) {
@@ -187,7 +155,6 @@ class AnyListClient {
 
     } catch (error) {
       const wrappedError = new Error(`Failed to add item "${itemName}": ${error.message}`);
-      console.error(wrappedError.message);
       throw wrappedError;
     }
   }
@@ -195,7 +162,6 @@ class AnyListClient {
   async deleteItem(itemName) {
     if (!this.targetList) {
       const error = new Error('Not connected to any list. Call connect() first.');
-      console.error(error.message);
       throw error;
     }
 
@@ -204,16 +170,13 @@ class AnyListClient {
 
       if (!existingItem) {
         const error = new Error(`Item "${itemName}" not found in list, so can't delete it`);
-        console.error(error.message);
         throw error;
       }
 
       await this.targetList.removeItem(existingItem);
-      console.error(`Deleted item: ${existingItem.name}`);
 
     } catch (error) {
       const wrappedError = new Error(`Failed to delete item "${itemName}": ${error.message}`);
-      console.error(wrappedError.message);
       throw wrappedError;
     }
   }
@@ -221,7 +184,6 @@ class AnyListClient {
   async removeItem(itemName) {
     if (!this.targetList) {
       const error = new Error('Not connected to any list. Call connect() first.');
-      console.error(error.message);
       throw error;
     }
 
@@ -231,7 +193,6 @@ class AnyListClient {
 
       if (!existingItem) {
         const error = new Error(`Item "${itemName}" not found in list, so can't check it`);
-        console.error(error.message);
         throw error;
       }
 
@@ -239,13 +200,9 @@ class AnyListClient {
       if (!existingItem.checked) {
         existingItem.checked = true;
         await existingItem.save();
-        console.error(`Checked off item: ${existingItem.name}`);
-      } else {
-        console.error(`Item "${itemName}" is already checked off`);
       }
     } catch (error) {
       const wrappedError = new Error(`Failed to remove item "${itemName}": ${error.message}`);
-      console.error(wrappedError.message);
       throw wrappedError;
     }
   }
@@ -253,7 +210,6 @@ class AnyListClient {
   async uncheckItem(itemName) {
     if (!this.targetList) {
       const error = new Error('Not connected to any list. Call connect() first.');
-      console.error(error.message);
       throw error;
     }
 
@@ -262,7 +218,6 @@ class AnyListClient {
 
       if (!existingItem) {
         const error = new Error(`Item "${itemName}" not found in list, so can't uncheck it`);
-        console.error(error.message);
         throw error;
       }
 
@@ -270,13 +225,9 @@ class AnyListClient {
       if (existingItem.checked) {
         existingItem.checked = false;
         await existingItem.save();
-        console.error(`Unchecked item: ${existingItem.name}`);
-      } else {
-        console.error(`Item "${itemName}" is already unchecked`);
       }
     } catch (error) {
       const wrappedError = new Error(`Failed to uncheck item "${itemName}": ${error.message}`);
-      console.error(wrappedError.message);
       throw wrappedError;
     }
   }
@@ -284,7 +235,6 @@ class AnyListClient {
   async getItems(includeChecked = false, includeNotes = false) {
     if (!this.targetList) {
       const error = new Error('Not connected to any list. Call connect() first.');
-      console.error(error.message);
       throw error;
     }
 
@@ -308,14 +258,13 @@ class AnyListClient {
         if (includeNotes && item.details) {
           result.note = item.details;
         }
-        const store = (this.targetList.stores || []).find(s => s.identifier === item.storeIds[0]);
+        const store = (this.targetList.stores || []).find(s => s.identifier === item.storeIds?.[0]);
         result.store = store ? store.name : null;
         
         return result;
       });
     } catch (error) {
       const wrappedError = new Error(`Failed to get items: ${error.message}`);
-      console.error(wrappedError.message);
       throw wrappedError;
     }
   }
@@ -336,8 +285,8 @@ class AnyListClient {
           }
         }
       }
-    } catch (error) {
-      console.error(`Failed to build category map: ${error.message}`);
+    } catch {
+      // Some lists have no category metadata. Keep the entries already read.
     }
     return categoryMap;
   }
@@ -361,7 +310,7 @@ class AnyListClient {
     }
     let storeIds = [];
     if (storeName) {
-      const store = this.targetList.findStoreByName(storeName);
+      const store = this.getStores().find(s => s.name.toLowerCase() === storeName.toLowerCase());
       if (!store) {
         const available = (this.targetList.stores || []).map(s => s.name).join(', ') || 'none';
         throw new Error(`Store "${storeName}" not found. Available stores: ${available}`);
@@ -377,7 +326,6 @@ class AnyListClient {
     }
     try {
       const store = await this.targetList.createStore(storeName);
-      console.error(`Created store: ${store.name}`);
       return store;
     } catch (error) {
       throw new Error(`Failed to create store "${storeName}": ${error.message}`);
@@ -394,7 +342,6 @@ class AnyListClient {
     }
     try {
       await this.targetList.deleteStore(store.identifier);
-      console.error(`Deleted store: ${storeName}`);
     } catch (error) {
       throw new Error(`Failed to delete store "${storeName}": ${error.message}`);
     }
@@ -500,7 +447,6 @@ class AnyListClient {
         recipe.isNewRecipeFromWebImport = true;
         recipe.creationTimestamp = Date.now() / 1000;
         await recipe.save();
-        console.error(`Imported recipe from URL (native): ${recipe.name}`);
 
         return {
           name: recipe.name,
@@ -520,7 +466,6 @@ class AnyListClient {
     }
 
     // Fallback: use normalizer
-    console.error(`Native import failed (${nativeError}), trying normalizer fallback...`);
     try {
       const normalized = await normalizeRecipe({ url });
       const created = await this.createRecipe({
@@ -534,7 +479,6 @@ class AnyListClient {
         cookTime: normalized.cookTime,
         servings: normalized.servings,
       });
-      console.error(`Imported recipe from URL (normalizer fallback): ${created.name}`);
 
       return {
         name: created.name,
@@ -574,7 +518,6 @@ class AnyListClient {
       }
       const recipe = await this.client.createRecipe(recipeObj);
       await recipe.save();
-      console.error(`Created recipe: ${recipe.name}`);
       return { identifier: recipe.identifier, name: recipe.name };
     } catch (error) {
       throw new Error(`Failed to create recipe: ${error.message}`);
@@ -654,7 +597,6 @@ class AnyListClient {
 
       const recipe = await this.client.createRecipe(merged);
       await recipe.save();
-      console.error(`Updated recipe: ${recipe.name}`);
       return { identifier: recipe.identifier, name: recipe.name };
     } catch (error) {
       throw new Error(`Failed to update recipe: ${error.message}`);
@@ -672,7 +614,6 @@ class AnyListClient {
         throw new Error(`Recipe "${recipeName}" not found`);
       }
       await recipe.delete();
-      console.error(`Deleted recipe: ${recipe.name}`);
     } catch (error) {
       throw new Error(`Failed to delete recipe: ${error.message}`);
     }
@@ -732,7 +673,6 @@ class AnyListClient {
       if (details) eventObj.details = details;
       const event = await this.client.createEvent(eventObj);
       await event.save();
-      console.error(`Created meal plan event for ${date}`);
       return { identifier: event.identifier, date: date };
     } catch (error) {
       throw new Error(`Failed to create meal plan event: ${error.message}`);
@@ -750,7 +690,6 @@ class AnyListClient {
         throw new Error(`Meal plan event "${eventId}" not found`);
       }
       await event.delete();
-      console.error(`Deleted meal plan event: ${eventId}`);
     } catch (error) {
       throw new Error(`Failed to delete meal plan event: ${error.message}`);
     }
@@ -840,7 +779,6 @@ class AnyListClient {
       }
       const collection = await this.client.createRecipeCollection({ name, recipeIds });
       await collection.save();
-      console.error(`Created recipe collection: ${name}`);
       return { identifier: collection.identifier, name: collection.name };
     } catch (error) {
       throw new Error(`Failed to create recipe collection: ${error.message}`);
@@ -856,7 +794,6 @@ class AnyListClient {
       const collection = collections.find(c => c.name && c.name.toLowerCase() === name.toLowerCase());
       if (!collection) throw new Error(`Recipe collection "${name}" not found`);
       await collection.delete();
-      console.error(`Deleted recipe collection: ${name}`);
     } catch (error) {
       throw new Error(`Failed to delete recipe collection: ${error.message}`);
     }
@@ -866,10 +803,8 @@ class AnyListClient {
     if (this.client) {
       try {
         await this.client.teardown();
-        console.error('Disconnected from AnyList');
       } catch (error) {
         const wrappedError = new Error(`Error during disconnect: ${error.message}`);
-        console.error(wrappedError.message);
         throw wrappedError;
       }
     }

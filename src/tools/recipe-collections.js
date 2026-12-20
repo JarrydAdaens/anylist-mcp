@@ -3,7 +3,7 @@ import { textResponse, errorResponse } from "./helpers.js";
 import { createElicitationHelpers } from "./elicitation.js";
 
 export function register(server, getClient) {
-  const { elicitRequiredField } = createElicitationHelpers(server);
+  const { elicitRequiredField, elicitConfirmation } = createElicitationHelpers(server);
 
   server.registerTool("recipe_collections", {
     title: "Recipe Collections",
@@ -19,7 +19,7 @@ export function register(server, getClient) {
     const { action, name, recipe_names } = params;
     try {
       const client = await getClient();
-      await client.connect(null);
+      await client.login();
       switch (action) {
         case "list": {
           const collections = await client.getRecipeCollections();
@@ -36,6 +36,7 @@ export function register(server, getClient) {
         case "delete": {
           let deleteCollectionName = name;
           if (!deleteCollectionName) deleteCollectionName = await elicitRequiredField("name", "Which collection would you like to delete?");
+          if (!await elicitConfirmation(`Delete recipe collection "${deleteCollectionName}"?`)) return textResponse("Cancelled.");
           await client.deleteRecipeCollection(deleteCollectionName);
           return textResponse(`Deleted recipe collection "${deleteCollectionName}"`);
         }

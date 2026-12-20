@@ -1,0 +1,5 @@
+**
+!package*.json
+!src/**
+!scripts/**
+!anylist-js/lib/**

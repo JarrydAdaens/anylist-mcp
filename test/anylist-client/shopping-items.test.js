@@ -1,6 +1,7 @@
 /**
  * Tests for item-level operations: addItem, removeItem, deleteItem, getItems
  */
+import assert from 'node:assert/strict';
 import AnyListClient from '../../src/anylist-client.js';
 import { makeRunner, printSuiteResults } from './helpers.js';
 
@@ -28,8 +29,8 @@ export async function runShoppingItemsTests(client) {
     if (item.checked) throw new Error('New item should be unchecked');
   });
 
-  await test('addItem on existing unchecked item updates quantity and notes, stays unchecked', async () => {
-    await client.addItem(ITEM, 3);
+  await test('addItem rejects a quantity change without changing the existing item', async () => {
+    await assert.rejects(client.addItem(ITEM, 3), /Change the quantity/);
     const item = client.targetList.getItemByName(ITEM);
     if (!item) throw new Error('Item should still exist');
     if (item.checked) throw new Error('Item should still be unchecked');

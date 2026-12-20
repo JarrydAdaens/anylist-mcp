@@ -8,7 +8,7 @@
  *   Call client.reset() (or create a fresh instance) in beforeEach.
  */
 
-export function createMockServer() {
+export function createMockServer({ confirm } = {}) {
   const handlers = {};
   const server = {
     registerTool: (name, _schema, handler) => {
@@ -16,9 +16,10 @@ export function createMockServer() {
       // Return a stub registeredTool so callers can call .update() without error.
       return { update: () => {} };
     },
-    // elicitation.js calls server.server.getClientCapabilities() to detect support.
-    // Returning null means elicitation is disabled; missing-param paths throw instead.
-    server: { getClientCapabilities: () => null },
+    server: {
+      getClientCapabilities: () => confirm === undefined ? null : { elicitation: { form: {} } },
+      elicitInput: async () => ({ action: 'accept', content: { confirm } }),
+    },
   };
   return { server, handlers };
 }
@@ -57,6 +58,8 @@ export class MockAnyListClient {
     this._stores = [];
   }
 
+  async login() { this.client = {}; }
+
   async connect(listName = null) {
     const name = listName || process.env.ANYLIST_LIST_NAME || 'Test List';
     this._connected = true;
@@ -74,7 +77,7 @@ export class MockAnyListClient {
   getLists() { return this._lists; }
   getStores() { return this._stores || []; }
 
-  async addItem(name, qty, notes, category, store = null) {
+  async addItem(name, qty = 1, notes, category, store = null) {
     this._items.push({ name, quantity: qty, notes, category, store });
   }
 

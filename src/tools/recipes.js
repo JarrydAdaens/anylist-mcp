@@ -43,7 +43,7 @@ export function register(server, getClient) {
     const { action, name, new_name, search, ingredients, steps, note, source_name, source_url, prep_time, cook_time, servings, url, text: recipeText, save: saveRecipe } = params;
     try {
       const client = await getClient();
-      await client.connect(null);
+      await client.login();
       switch (action) {
         case "list": {
           const recipes = await client.getRecipes(search || null);
@@ -90,9 +90,7 @@ export function register(server, getClient) {
           const existingRecipes = await client.getRecipes(recipeName);
           const exactMatch = existingRecipes.find(r => r.name.toLowerCase() === recipeName.toLowerCase());
           if (exactMatch) {
-            const confirmed = await elicitConfirmation(`Recipe "${exactMatch.name}" already exists. Overwrite?`);
-            if (!confirmed) return textResponse(`Cancelled — recipe "${exactMatch.name}" was not overwritten.`);
-            await client.deleteRecipe(exactMatch.name);
+            return errorResponse(`Recipe "${exactMatch.name}" already exists. Use update to change it in place.`);
           }
           const result = await client.createRecipe({
             name: recipeName,
@@ -145,6 +143,7 @@ export function register(server, getClient) {
         case "delete": {
           let deleteRecipeName = name;
           if (!deleteRecipeName) deleteRecipeName = await elicitRequiredField("name", "Which recipe would you like to delete?");
+          if (!await elicitConfirmation(`Delete recipe "${deleteRecipeName}"?`)) return textResponse("Cancelled.");
           await client.deleteRecipe(deleteRecipeName);
           return textResponse(`Deleted recipe "${deleteRecipeName}"`);
         }

@@ -59,7 +59,7 @@ export function createElicitationHelpers(server) {
       },
       message + " (cannot confirm without elicitation support)"
     );
-    return content.confirm;
+    return content.confirm === true;
   }
 
   async function elicitRequiredField(fieldName, message) {

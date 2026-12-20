@@ -9,7 +9,7 @@ describe('recipes tool', () => {
 
   beforeEach(() => {
     client = new MockAnyListClient();
-    const { server, handlers: h } = createMockServer();
+    const { server, handlers: h } = createMockServer({ confirm: true });
     register(server, () => Promise.resolve(client));
     handlers = h;
   });

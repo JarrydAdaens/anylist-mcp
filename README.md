@@ -22,6 +22,33 @@ These tools work together to enable typical workflows: browse or create recipes 
 
 ---
 
+## Codex with local Docker
+
+Initialize the pinned submodule with `git submodule update --init`, then run
+`docker build -t anylist-mcp:local .` from this checkout. The install step
+adapts a copy of the pinned client for the current protobufjs runtime.
+Rebuild the image whenever the source or submodule changes.
+
+Keep a private Docker env file outside the checkout. Set `ANYLIST_USERNAME`
+and `ANYLIST_PASSWORD` in it, one assignment per line. Optionally set
+`ANYLIST_LIST_NAME` to the exact default list name. Anyone with Docker
+administration access can inspect the running container's environment.
+
+Add this entry to your Codex config.toml, replacing the example file path.
+
+```toml
+[mcp_servers.anylist]
+command = "docker"
+args = ["run", "--rm", "-i", "--no-healthcheck", "--env-file", "C:/private/anylist.env", "anylist-mcp:local", "node", "src/server.js"]
+```
+
+Codex starts a stdio process with no published ports. Try `shopping` with
+`action = "list_lists"` first. Use a separate test list for the first write.
+Deletes require interactive confirmation. Clients without form elicitation
+cannot delete. For an existing recipe, use `update` to keep its links.
+Change existing item quantities in AnyList itself. Omitting quantity keeps
+the original value when reactivating an item.
+
 ## Installation: Claude Desktop
 
 The fastest way to get started is to download the latest `anylist-mcp.mcpb` from the [releases page](../../releases).

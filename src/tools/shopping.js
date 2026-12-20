@@ -9,13 +9,13 @@ const valid_categories = ["baby","bakery","beverages","breakfast-and-cereal","co
   "produce","seafood","snacks-cookies-and-candy","soups-and-canned-goods",
   "wine-beer-spirits","other"];
 
-  // TODO: What does this do?
 function buildDescription(stores) {
   const base = `Manage AnyList shopping lists and items. Actions:
 - list_lists: Show all lists with item counts
 - list_items: Show items on a list (grouped by category)
 - add_item: Add an item to a list
 - add_items: Add several items to a list in one call (use this instead of repeating add_item)
+- set_item_store: Assign a store, or clear it by omitting store_name
 - check_item: Check off (complete) an item
 - uncheck_item: Uncheck a previously checked-off item (make it active again)
 - delete_item: Permanently remove an item from a list
@@ -39,7 +39,7 @@ async function validateStoreName(client, storeName) {
 }
 
 export function register(server, getClient) {
-  const { elicitListName, elicitItemChoice, elicitRequiredField } = createElicitationHelpers(server);
+  const { elicitConfirmation, elicitListName, elicitItemChoice, elicitRequiredField } = createElicitationHelpers(server);
 
   function findPartialMatches(client, itemName, wantChecked = false) {
     const items = client.targetList.items || [];
@@ -51,7 +51,7 @@ export function register(server, getClient) {
 
   async function resolveItemName(client, itemName) {
     const exact = client.targetList.getItemByName(itemName);
-    if (exact) return itemName;
+    if (exact) return exact.name;
     const matches = findPartialMatches(client, itemName);
     if (matches.length === 0) throw new Error(`Item "${itemName}" not found in list`);
     if (matches.length === 1) return matches[0];
@@ -89,7 +89,7 @@ export function register(server, getClient) {
           store_name: z.string().optional(),
         })
       ])).optional().describe("Items to add (add_items only). Each entry is either a plain item name or an object with name/quantity/notes/category/store_name"),
-      quantity: z.union([z.number().min(1), z.string().min(1)]).optional().describe("Item quantity, e.g. 2 or \"500 g\" (add_item only, defaults to 1)"),
+      quantity: z.union([z.number().min(1), z.string().min(1)]).optional().describe("Item quantity, e.g. 2 or \"500 g\" (defaults to 1 for new items, omit for existing items)"),
       notes: z.string().optional().describe("Notes for the item (add_item only)"),
       include_checked: z.boolean().optional().describe("Include checked-off items (list_items only, default false)"),
       include_notes: z.boolean().optional().describe("Include notes for each item (list_items only, default false)"),
@@ -105,13 +105,7 @@ export function register(server, getClient) {
       const client = await getClient();
       switch (action) {
         case "list_lists": {
-          await client.connect(list_name || null);
-          const stores = client.getStores();
-          const sig = stores.map(s => s.name).join(',');
-          if (sig !== lastStoreSignature) {
-            lastStoreSignature = sig;
-            registeredTool.update({ description: buildDescription(stores) });
-          }
+          await client.login();
           const lists = client.getLists();
           if (lists.length === 0) return textResponse("No lists found in the account.");
           const output = lists.map(l => `- ${l.name} (${l.uncheckedCount} unchecked items)`).join("\n");
@@ -120,8 +114,9 @@ export function register(server, getClient) {
         case "list_items": {
           let resolvedListName = list_name;
           if (!resolvedListName && !client.defaultListName) {
-            await client.connect(null);
+            await client.login();
             const lists = client.getLists();
+            if (lists.length === 1) resolvedListName = lists[0].name;
             if (lists.length > 1) {
               resolvedListName = await elicitListName(lists);
             }
@@ -133,7 +128,7 @@ export function register(server, getClient) {
             lastStoreSignature = sig;
             registeredTool.update({ description: buildDescription(stores) });
           }
-          const items = await client.getItems(include_checked || false, include_notes || false);
+          const items = await client.getItems(include_checked || false, include_notes || false, true);
           if (items.length === 0) {
             return textResponse(include_checked
               ? `List "${client.targetList.name}" is empty.`
@@ -167,7 +162,7 @@ export function register(server, getClient) {
           if (!valid)
             return errorResponse(message); 
 
-          await client.addItem(itemName, quantity || 1, notes || null, params.category || "other", params.store_name || null);
+          await client.addItem(itemName, quantity, notes || null, params.category || "other", params.store_name || null);
           return textResponse(`Successfully added "${itemName}" to list "${client.targetList.name}"`);
         }
         case "add_items": {
@@ -184,7 +179,7 @@ export function register(server, getClient) {
               }
               const { valid, message } = await validateStoreName(client, item.store_name);
               if (!valid) throw new Error(message);
-              await client.addItem(item.name, item.quantity || 1, item.notes || null, item.category || "other", item.store_name || null);
+              await client.addItem(item.name, item.quantity, item.notes || null, item.category || "other", item.store_name || null);
               added.push(item.name);
             } catch (error) {
               failed.push(`${item.name}: ${error.message}`);
@@ -194,6 +189,16 @@ export function register(server, getClient) {
           added.forEach(n => summary.push(`  ✓ ${n}`));
           failed.forEach(f => summary.push(`  ✗ ${f}`));
           return failed.length > 0 ? errorResponse(summary.join("\n")) : textResponse(summary.join("\n"));
+        }
+        case "set_item_store": {
+          const itemName = name || await elicitRequiredField("name", "Which item should change stores?");
+          await client.connect(list_name);
+          const resolved = await resolveItemName(client, itemName);
+          const store = params.store_name?.trim();
+          const { valid, message } = await validateStoreName(client, store);
+          if (!valid) return errorResponse(message);
+          await client.setItemStore(resolved, store || null);
+          return textResponse(store ? `Assigned "${resolved}" to "${store}"` : `Cleared store for "${resolved}"`);
         }
         case "check_item": {
           let itemName = name;
@@ -216,6 +221,9 @@ export function register(server, getClient) {
           if (!itemName) itemName = await elicitRequiredField("name", "What item would you like to delete?");
           await client.connect(list_name);
           const resolvedDelete = await resolveItemName(client, itemName);
+          const list = client.targetList;
+          if (!await elicitConfirmation(`Delete "${resolvedDelete}" from "${list.name}"?`)) return textResponse("Cancelled.");
+          if (client.targetList !== list) throw new Error("Active list changed. Please retry.");
           await client.deleteItem(resolvedDelete);
           return textResponse(`Successfully deleted "${resolvedDelete}" from list "${client.targetList.name}"`);
         }

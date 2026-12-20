@@ -3,7 +3,7 @@ import { textResponse, errorResponse } from "./helpers.js";
 import { createElicitationHelpers } from "./elicitation.js";
 
 export function register(server, getClient) {
-  const { elicitRequiredField } = createElicitationHelpers(server);
+  const { elicitRequiredField, elicitConfirmation } = createElicitationHelpers(server);
 
   server.registerTool("meal_plan", {
     title: "Meal Plan",
@@ -27,7 +27,7 @@ export function register(server, getClient) {
     const { action, date, start_date, end_date, title, recipe_id, label_id, details, event_id } = params;
     try {
       const client = await getClient();
-      await client.connect(null);
+      await client.login();
       switch (action) {
         case "list_events": {
           let events = await client.getMealPlanEvents();
@@ -67,6 +67,7 @@ export function register(server, getClient) {
         case "delete_event": {
           let eventId = event_id;
           if (!eventId) eventId = await elicitRequiredField("event_id", "Which event ID should be deleted?");
+          if (!await elicitConfirmation(`Delete meal plan event "${eventId}"?`)) return textResponse("Cancelled.");
           await client.deleteMealPlanEvent(eventId);
           return textResponse(`Deleted meal plan event ${eventId}`);
         }
