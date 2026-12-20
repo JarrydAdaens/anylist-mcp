@@ -15,6 +15,13 @@ describe('shopping tool', () => {
   });
 
   describe('add_item', () => {
+    it('never adds an item with an unresolved custom category', async () => {
+      const connect = client.connect.bind(client);
+      client.connect = async () => { await connect(); client.targetList.categoryGroups = []; };
+      const result = await handlers.shopping({ action: 'add_item', name: 'Milk', category_name: 'Mystery' });
+      assert.match(result.content[0].text, /ambiguous category/);
+      assert.equal(client._items.length, 0);
+    });
     it('adds an item', async () => {
       const result = await handlers.shopping({ action: 'add_item', name: 'Milk' });
       assert.ok(result.content[0].text.includes('Successfully added "Milk"'));

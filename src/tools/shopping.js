@@ -1,3 +1,5 @@
+import { selectCategory } from './categories.js';
+import { saveItems } from '../shopping-items.js';
 import { STYLE_GUIDE_HINT } from '../style-guide.js';
 import { changeList } from '../lists.js';
 import { z } from "zod";
@@ -81,6 +83,8 @@ export function register(server, getClient) {
     inputSchema: {
       action: z.enum(["create_list", "rename_list", "delete_list", "list_lists", "list_items", "add_item", "add_items",
         "set_item_store", "check_item", "uncheck_item", "delete_item", "get_favorites", "get_recents", "create_store", "list_stores"]).describe("The shopping action to perform"),
+      category_name: z.string().trim().min(1).optional().describe('Custom category for add_item. Use group_id to disambiguate.'),
+      group_id: z.string().trim().min(1).optional(),
       new_name: z.string().trim().min(1).optional(),
       list_name: z.string().optional().describe("Name of the list (defaults to configured default list)"),
       name: z.string().optional().describe("Item name (required for add_item, set_item_store, check_item, uncheck_item, delete_item)"),
@@ -170,7 +174,17 @@ export function register(server, getClient) {
           if (!valid)
             return errorResponse(message); 
 
-          await client.addItem(itemName, quantity, notes || null, params.category || "other", params.store_name || null);
+          if (params.category_name) {
+            if (category) throw new Error('Choose category or category_name.');
+            const match = selectCategory(client.targetList, params.category_name, params.group_id);
+            const [result] = await saveItems(client, client.targetList.name, [{
+              name: itemName, checked: false, create_if_missing: true, category_id: match.identifier,
+              notes, quantity, stores: params.store_name ? [params.store_name] : undefined
+            }]);
+            if (result.mismatches.length) throw new Error('Unverified fields: ' + result.mismatches.join(', '));
+          } else {
+            await client.addItem(itemName, quantity, notes || null, params.category || "other", params.store_name || null);
+          }
           return textResponse(`Successfully added "${itemName}" to list "${client.targetList.name}"`);
         }
         case "add_items": {
