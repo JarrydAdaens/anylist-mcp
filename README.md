@@ -8,7 +8,9 @@ Two deployment modes:
 
 ## Tools Overview
 
-The MCP server provides seven tools.
+The default profile provides eight tools. [The integration catalogue](docs/upstream-catalogue.md) tracks the changes adapted from other forks.
+
+- **categories** — Manage custom categories, store-specific groups and remembered assignments
 
 - **find_items** — Search active and checked-off groceries with IDs, package sizes, prices, stores and barcodes
 - **save_items** — Edit or reactivate existing groceries and create missing items in one verified batch
@@ -24,6 +26,10 @@ These tools work together to enable typical workflows: browse or create recipes 
 
 
 ---
+
+### Optional profiles and recipe rules
+
+Set `ANYLIST_PROFILE=list-reader` or `ANYLIST_PROFILE=list-adder` for a dedicated automation server with just one tool. Configure the default list explicitly. See [profiles and examples](docs/tools.md#profiles). The full server can also expose `style_guide` by setting `STYLE_GUIDE_FILE` to a readable guide file.
 
 ## Codex with local Docker
 

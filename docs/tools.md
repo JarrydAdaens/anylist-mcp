@@ -2,6 +2,19 @@
 
 Use `find_items` and `save_items` for detailed grocery edits. The original `shopping` tool still handles list management, favorites, recents and deletion.
 
+## Profiles
+
+The default `full` profile exposes eight tools. Account contents and AnyList session tokens stay in memory in the client. HTTP onboarding still saves its configured credentials in the server database. A rate limit pauses requests for that account in the current server process. The pause ends on restart, so respect the reported wait time even when restarting.
+
+For a dedicated automation server, set `ANYLIST_PROFILE` before startup. Both restricted profiles use the configured default list and reject a missing default.
+
+| Profile | Only available tool | Arguments |
+| --- | --- | --- |
+| `list-reader` | `read_groceries` | `{}` returns active items including notes |
+| `list-adder` | `add_groceries` | `{"names":["Milk","Bread"]}` adds or reactivates up to 50 names |
+
+With `full`, setting `STYLE_GUIDE_FILE` adds the read-only `style_guide` tool. The file is visible to every connected user. For Docker, mount a non-sensitive guide read-only and set the variable to its path inside the container. See [the example guide](../style-guide.example.md).
+
 ## `find_items`
 
 Search the configured list or specify `list_name`. The result includes available stores, categories and stable item IDs. Each search term matches a substring of a name, barcode or description. Checked-off items are included by default.
@@ -54,9 +67,27 @@ Tests the connection to AnyList and verifies access to the target list.
 
 ---
 
+## `categories`
+
+Use `list_categories` to see category and group identifiers and associated stores. Select a group with `group_id` or `store_name`. Supply `list_name` to override the default list.
+
+| Action | Required arguments |
+| --- | --- |
+| `create_category` | `category_name` and a group when several are available |
+| `rename_category` | `category_name`, `new_name` |
+| `set_item_category` | `category_name`, `item_id` from `find_items` |
+| `remember_category` | `category_name`, `item_name` to classify future additions when allowed by list preferences |
+
+Delete categories in the AnyList app. If a change is unverified, read back the list before retrying.
+
 ## `shopping`
 
-Manage shopping lists and items.
+Manage shopping lists and items. `list_items` returns both text and structured content. With no configured default, shopping actions select the sole list or request a choice.
+
+- Use `create_list` with `list_name`, even on an empty account.
+- Use `rename_list` with `list_name` and `new_name`.
+- Use `delete_list` with the explicit `list_name`. It requires interactive confirmation and a verified parent folder.
+- Use `create_store` with `store_name`. For `add_item`, use `category_name` and optional `group_id` for a custom category.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -80,7 +111,7 @@ Manage shopping lists and items.
 { "name": "shopping", "arguments": { "action": "list_items", "list_name": "Costco", "include_notes": true } }
 
 // Add an item
-{ "name": "shopping", "arguments": { "action": "add_item", "name": "Eggs", "quantity": 2, "notes": "organic", "store": "Costco"} }
+{ "name": "shopping", "arguments": { "action": "add_item", "name": "Eggs", "quantity": 2, "notes": "organic", "store_name": "Costco"} }
 
 // Check off an item (supports partial name matching)
 { "name": "shopping", "arguments": { "action": "check_item", "name": "Eggs" } }
@@ -107,7 +138,15 @@ Manage shopping lists and items.
 
 ## `recipes`
 
-Manage AnyList recipes, including URL import and text parsing.
+Manage AnyList recipes, including URL import and text parsing. Existing recipes and collections accept IDs or exact names. An ambiguous case-insensitive lookup fails.
+
+- `audit` checks formatting and duplicate ingredients using optional guide rules. Pass `name` to narrow the report.
+- `list_ingredients` returns indexed ingredient rows. Filter by `search` and optional `since` in YYYY-MM-DD format.
+- `update_ingredients` takes up to 100 changes. Copy the recipe ID, zero-based index and exact `rawIngredient` text from a current result. Use an empty match for a missing raw line. Supply `text` to control the displayed text or let the tool rebuild it from the updated fields. Each recipe saves separately. Check completed IDs before retrying a partial batch.
+
+```json
+{"action":"update_ingredients","changes":[{"recipe_id":"example","index":2,"match":"1 tsp salt","quantity":"2 tsp","text":"2 tsp salt"}]}
+```
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -177,7 +216,7 @@ Manage AnyList recipes, including URL import and text parsing.
 
 ## `meal_plan`
 
-Manage the AnyList meal planning calendar.
+Manage the AnyList meal planning calendar. Use `update_event` with `event_id` and changed fields. After confirmation, it creates a replacement, verifies the saved fields and checks the original for concurrent edits before deleting it. Keep the returned new ID. If verification fails, inspect both events before retrying.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -187,7 +226,7 @@ Manage the AnyList meal planning calendar.
 | `recipe_id` | string | No | Link an existing recipe by ID |
 | `label_id` | string | No | Meal type label ID (get from `list_labels`) |
 | `details` | string | No | Additional notes |
-| `event_id` | string | For delete | Event ID to delete |
+| `event_id` | string | For update or delete | Existing event ID |
 
 **Actions:**
 
