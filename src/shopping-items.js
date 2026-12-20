@@ -15,12 +15,13 @@ const same = (a, b) => key(a) === key(b);
 // The pinned library's Item wrapper drops package sizes, prices and UPCs.
 // Read the original messages and keep list selection local to each request.
 export async function snapshot(wrapper, listName) {
-  const name = listName || wrapper.defaultListName;
-  if (!name) throw new Error('Specify list_name.');
+  let name = listName || wrapper.defaultListName;
   const connected = wrapper.client;
   await wrapper.login();
   const client = wrapper.client;
   if (connected) await client.getLists(true);
+  if (!name && client.lists.length === 1) name = client.lists[0].name;
+  if (!name) throw new Error('Specify list_name.');
   const lists = client.lists.filter(l => same(l.name, name));
   if (lists.length !== 1) throw new Error('List missing or ambiguous: ' + name);
   const [list] = lists;

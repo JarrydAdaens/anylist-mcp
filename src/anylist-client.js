@@ -832,7 +832,7 @@ class AnyListClient {
       throw new Error('Not connected. Call connect() first.');
     }
     try {
-      await this.connect(listName);
+      if (!this.targetList || this.targetList.name !== listName) await this.connect(listName);
       const favList = this.client.getFavoriteItemsByListId(this.targetList.identifier);
       if (!favList || !favList.items) {
         return [];
@@ -851,7 +851,7 @@ class AnyListClient {
       throw new Error('Not connected. Call connect() first.');
     }
     try {
-      await this.connect(listName);
+      if (!this.targetList || this.targetList.name !== listName) await this.connect(listName);
       const items = this.client.getRecentItemsByListId(this.targetList.identifier);
       if (!items) {
         return [];

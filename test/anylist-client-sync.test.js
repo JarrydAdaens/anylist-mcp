@@ -59,6 +59,17 @@ describe('AnyListClient against a stand-in AnyList', () => {
     }
   });
 
+  it('does one initial sync when reading an only list without a default', async () => {
+    const client = newClient();
+    client.defaultListName = null;
+    const { server, handlers } = createMockServer();
+    registerShopping(server, () => client);
+    const before = standIn.requests.length;
+    const result = await handlers.shopping({ action: 'list_items' });
+    assert.equal(result.structuredContent.list_name, 'Groceries');
+    assert.equal(standIn.requests.slice(before).filter(r => r.url === '/data/user-data/get').length, 1);
+  });
+
   it('finds a list created after sign-in once AnyList pushes the change', async () => {
     lists().splice(1);
     const client = newClient();

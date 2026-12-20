@@ -124,15 +124,7 @@ export function register(server, getClient) {
           return textResponse(`Available lists (${lists.length}):\n${output}`);
         }
         case "list_items": {
-          let resolvedListName = list_name;
-          if (!resolvedListName && !client.defaultListName) {
-            const lists = await client.refreshLists();
-            if (lists.length === 1) resolvedListName = lists[0].name;
-            if (lists.length > 1) {
-              resolvedListName = await elicitListName(lists);
-            }
-          }
-          await client.connect(resolvedListName);
+          await client.connect(list_name, elicitListName);
           const stores = client.getStores();
           const sig = stores.map(s => s.name).join(',');
           if (sig !== lastStoreSignature) {
@@ -251,14 +243,14 @@ export function register(server, getClient) {
         }
         case "get_favorites": {
           await client.connect(list_name, elicitListName);
-          const items = await client.getFavoriteItems(list_name);
+          const items = await client.getFavoriteItems(client.targetList.name);
           if (items.length === 0) return textResponse(`No favorite items for list "${client.targetList.name}".`);
           const list = items.map(i => `- ${i.name}${i.details ? ` [${i.details}]` : ''}`).join('\n');
           return textResponse(`Favorite items for "${client.targetList.name}" (${items.length}):\n${list}`);
         }
         case "get_recents": {
           await client.connect(list_name, elicitListName);
-          const items = await client.getRecentItems(list_name);
+          const items = await client.getRecentItems(client.targetList.name);
           if (items.length === 0) return textResponse(`No recent items for list "${client.targetList.name}".`);
           const list = items.map(i => `- ${i.name}${i.details ? ` [${i.details}]` : ''}`).join('\n');
           return textResponse(`Recent items for "${client.targetList.name}" (${items.length}):\n${list}`);
