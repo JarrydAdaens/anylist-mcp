@@ -128,9 +128,9 @@ export function register(server, getClient) {
           }
           const items = await client.getItems(include_checked || false, include_notes || false, true);
           if (items.length === 0) {
-            return textResponse(include_checked
+            return { structuredContent: { list_name: client.targetList.name, items }, ...textResponse(include_checked
               ? `List "${client.targetList.name}" is empty.`
-              : `No unchecked items on list "${client.targetList.name}".`);
+              : `No unchecked items on list "${client.targetList.name}".`) };
           }
           const itemsByCategory = {};
           items.forEach(item => {
@@ -149,7 +149,8 @@ export function register(server, getClient) {
             }).join("\n");
             return `**${category}**\n${categoryItems}`;
           }).join("\n\n");
-          return textResponse(`Shopping list "${client.targetList.name}" (${items.length} items):\n${itemList}`);
+          return { ...textResponse(`Shopping list "${client.targetList.name}" (${items.length} items):\n${itemList}`),
+            structuredContent: { list_name: client.targetList.name, items } };
         }
         case "add_item": {
           let itemName = name;

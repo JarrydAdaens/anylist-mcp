@@ -202,6 +202,11 @@ describe('shopping tool', () => {
   });
 
   describe('list_items', () => {
+    it('also returns structured items for automation', async () => {
+      client._items.push({ name: 'Milk', checked: false });
+      const response = await handlers.shopping({ action: 'list_items' });
+      assert.equal(response.structuredContent.items[0].name, 'Milk');
+    });
     it('returns empty message when no items', async () => {
       const result = await handlers.shopping({ action: 'list_items' });
       assert.ok(result.content[0].text.includes('No unchecked items'));
