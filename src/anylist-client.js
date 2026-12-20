@@ -724,6 +724,39 @@ class AnyListClient {
     }
   }
 
+  // AnyList can acknowledge set-event-details without applying the edit.
+  async updateMealPlanEvent(eventId, changes, confirm) {
+    const events = await this.client.getMealPlanningCalendarEvents(true);
+    const old = events.find(e => e.identifier === eventId);
+    if (!old) throw new Error('Meal event not found.');
+    const date = changes.date ?? old.date.toISOString().slice(0, 10);
+    const fields = ['title', 'recipeId', 'labelId', 'details', 'recipeScaleFactor'];
+    const copy = { date: new Date(date + 'T12:00:00') };
+    if (localDateString(copy.date) !== date) throw new Error('Invalid date. Use YYYY-MM-DD.');
+    for (const key of fields) copy[key] = changes[key] === undefined ? old[key] : changes[key] || null;
+    if (!copy.title && !copy.recipeId) throw new Error('Provide a title or linked recipe.');
+    if (date === old.date.toISOString().slice(0, 10) && fields.every(k => copy[k] === old[k])) {
+      throw new Error('No event changes supplied.');
+    }
+    if (!await confirm('Replace meal event ' + eventId + ' with a new event on ' + date + ' and delete the original?')) return 'Cancelled.';
+    const next = await this.client.createEvent(copy);
+    await next.save();
+    try {
+      const current = await this.client.getMealPlanningCalendarEvents(true);
+      const saved = current.find(e => e.identifier === next.identifier);
+      const original = current.find(e => e.identifier === eventId);
+      const same = (a, b) => fields.every(k => (a[k] ?? '') === (b[k] ?? ''));
+      if (!saved || saved.date.toISOString().slice(0, 10) !== date || !same(saved, copy) ||
+          !original || !same(old, original) || original.date.getTime() !== old.date.getTime()) {
+        throw new Error('Replacement unverified or original changed.');
+      }
+      await original.delete();
+    } catch (error) {
+      throw new Error('Check both events before retrying (' + eventId + ', ' + next.identifier + '): ' + error.message);
+    }
+    return 'Replaced event ' + eventId + ' with ' + next.identifier;
+  }
+
   async deleteMealPlanEvent(eventId) {
     if (!this.client) {
       throw new Error('Not connected. Call connect() first.');

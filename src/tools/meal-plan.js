@@ -11,9 +11,10 @@ export function register(server, getClient) {
 - list_events: Show all meal plan events (sorted by date)
 - list_labels: Show available labels (Breakfast, Lunch, Dinner, etc.) with IDs
 - create_event: Add a meal plan event for a date
+- update_event: Replace by event_id after confirmation. Returns a new ID.
 - delete_event: Delete a meal plan event by ID`,
     inputSchema: {
-      action: z.enum(["list_events", "list_labels", "create_event", "delete_event"]).describe("The meal plan action to perform"),
+      action: z.enum(["list_events", "list_labels", "create_event", "update_event", "delete_event"]).describe("The meal plan action to perform"),
       date: z.string().optional().describe("Date in YYYY-MM-DD format (required for create_event)"),
       start_date: z.string().optional().describe("Filter events on or after this date, YYYY-MM-DD (list_events only)"),
       end_date: z.string().optional().describe("Filter events on or before this date, YYYY-MM-DD (list_events only)"),
@@ -21,7 +22,7 @@ export function register(server, getClient) {
       recipe_id: z.string().optional().describe("Recipe ID to link (create_event)"),
       label_id: z.string().optional().describe("Label ID for meal type (create_event)"),
       details: z.string().optional().describe("Additional notes (create_event)"),
-      event_id: z.string().optional().describe("Event ID to delete (required for delete_event)"),
+      event_id: z.string().optional().describe("Event ID required for update_event and delete_event"),
     }
   }, async (params) => {
     const { action, date, start_date, end_date, title, recipe_id, label_id, details, event_id } = params;
@@ -64,6 +65,11 @@ export function register(server, getClient) {
           });
           return textResponse(`Created meal plan event for ${result.date}`);
         }
+        case "update_event":
+          if (!event_id) throw new Error('Specify event_id.');
+          return textResponse(await client.updateMealPlanEvent(event_id, {
+            date, title, recipeId: recipe_id, labelId: label_id, details
+          }, elicitConfirmation));
         case "delete_event": {
           let eventId = event_id;
           if (!eventId) eventId = await elicitRequiredField("event_id", "Which event ID should be deleted?");
