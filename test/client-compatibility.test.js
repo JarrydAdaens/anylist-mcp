@@ -56,3 +56,18 @@ test('a rate-limited initial sync leaves no live listener or cached client', asy
   await wrapper.login();
   assert.equal(socket.mock.callCount(), 1);
 });
+
+test('refresh waits for an in-flight sync after its stale flag clears', async () => {
+  const c = new AnyList({ email: 'test', password: 'test', credentialsFile: null, userDataFile: null });
+  c._userData.loadedOnce = true;
+  c._webSocketOpen = true;
+  const { promise, resolve } = Promise.withResolvers();
+  c._userDataRequest = promise.finally(() => { c._userDataRequest = null; });
+  let done = false;
+  const read = c._getUserData(true).then(() => { done = true; });
+  await new Promise(setImmediate);
+  assert.equal(done, false);
+  resolve();
+  await read;
+  assert.equal(done, true);
+});

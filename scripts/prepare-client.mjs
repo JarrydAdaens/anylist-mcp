@@ -17,3 +17,7 @@ function replace(file, from, to) {
 replace('uuid.js', "require('uuid/v4')", "require('node:crypto').randomUUID");
 replace('index.js', "require('protobufjs')", "require('../src/protobuf.cjs')");
 replace('index.js', "protobuf.newBuilder({}).import(definitions).build('pcov.proto')", "protobuf(definitions)");
+
+// anylist-js #23: a refresh must see the result of an ongoing sync.
+replace('index.js', 'this._userDataStale || !this._webSocketOpen',
+  'this._userDataStale || !this._webSocketOpen || Boolean(this._userDataRequest)');
