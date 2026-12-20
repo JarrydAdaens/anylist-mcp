@@ -16,6 +16,14 @@ class AnyListClient {
     this.defaultListName = defaultListName || process.env.ANYLIST_LIST_NAME || null;
   }
 
+  // Calls share authentication, but selecting a list never mutates another call.
+  forRequest() {
+    const request = Object.create(this);
+    request.targetList = null;
+    request._authenticate = this._authenticate.bind(this);
+    return request;
+  }
+
   async connect(listName = null) {
     const username = this._username || process.env.ANYLIST_USERNAME;
     const password = this._password || process.env.ANYLIST_PASSWORD;

@@ -1,3 +1,5 @@
+import { createMockServer } from './tools/helpers.js';
+import { register as registerShopping } from '../src/tools/shopping.js';
 import { describe, it, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { startAnyListStandIn } from './anylist-stand-in.js';
@@ -98,6 +100,41 @@ describe('AnyListClient against a stand-in AnyList', () => {
 
     assert.equal(client.client, null);
     await waitFor(() => standIn.openSockets() === 0);
+  });
+
+  it('adds every item to its own list while another call uses a different list', async () => {
+    lists().splice(1);
+    lists()[0] = { ...lists()[0], timestamp: 5, items: [] };
+    lists().push({ identifier: 'costco', name: 'Costco', timestamp: 5, items: [] });
+    const client = newClient();
+    await client.connect('Groceries');
+    const { server, handlers } = createMockServer();
+    registerShopping(server, async () => client);
+
+    // Hold the first add on the wire while a call on another list runs.
+    const before = standIn.requests.length;
+    let release;
+    standIn.respond = (request, res) => {
+      if (request.url !== '/data/shopping-lists/update' || release) return false;
+      release = () => res.end('');
+      return true;
+    };
+    try {
+      const adding = handlers.shopping({ action: 'add_items', list_name: 'Groceries', items: ['Milk', 'Eggs'] });
+      await waitFor(() => release);
+      await handlers.shopping({ action: 'list_items', list_name: 'Costco' });
+      release();
+      const result = await adding;
+      assert.match(result.content[0].text, /Added 2 of 2 items to list "Groceries"/);
+    } finally {
+      standIn.respond = null;
+    }
+
+    const adds = standIn.requests.slice(before).filter((r) => r.url === '/data/shopping-lists/update');
+    assert.equal(adds.length, 2);
+    for (const add of adds) {
+      assert.ok(!add.body.toString('latin1').includes('costco'), 'an item went to Costco');
+    }
   });
 
 });

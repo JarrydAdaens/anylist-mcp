@@ -102,7 +102,7 @@ export function register(server, getClient) {
       throw new Error(`Invalid input for field "category": "${category}". Valid categories are: ${valid_categories.join(", ")}`);
     }
     try {
-      const client = await getClient();
+      const client = (await getClient()).forRequest();
       switch (action) {
         case "list_lists": {
           const lists = await client.refreshLists();

@@ -58,6 +58,8 @@ export class MockAnyListClient {
     this._stores = [];
   }
 
+  forRequest() { return this; }
+
   async login() { this.client = {}; }
 
   async connect(listName = null) {

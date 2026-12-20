@@ -10,7 +10,7 @@ export function register(server, getClient) {
     }
   }, async ({ list_name }) => {
     try {
-      const client = await getClient();
+      const client = (await getClient()).forRequest();
       await client.connect(list_name);
       return textResponse(`Successfully connected to AnyList and found list: "${client.targetList.name}"`);
     } catch (error) {
