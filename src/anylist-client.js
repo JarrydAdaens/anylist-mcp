@@ -1,3 +1,4 @@
+import { guardRequests } from './rate-limit.js';
 import { randomUUID as uuid } from 'node:crypto';
 import FormData from 'form-data';
 import AnyList from '../.anylist-client/index.js';
@@ -132,6 +133,7 @@ class AnyListClient {
     });
 
     // A rejected initial sync must not leave a socket reconnecting in the background.
+    guardRequests(client, username);
     await client.login(false);
     await client.getLists();
     client._setupWebSocket();

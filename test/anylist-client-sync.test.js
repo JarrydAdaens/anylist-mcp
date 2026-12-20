@@ -162,4 +162,19 @@ describe('AnyListClient against a stand-in AnyList', () => {
     assert.equal(standIn.requests.filter(r => r.url === '/data/meal-planning-calendar/update').length, 0);
   });
 
+
+  it('respects the longer rate limit across sign-ins for the same account', async () => {
+    const limited = () => new AnyListClient({ username: 'limited@example.invalid', password: 'test' });
+    standIn.respond = (request, res) => {
+      res.writeHead(429, { 'Retry-After': '2' });
+      res.end(JSON.stringify({ retry_after: 120 }));
+      return true;
+    };
+    try {
+      await assert.rejects(limited().login(), /Retry in 1[12][0-9] seconds/);
+      const before = standIn.requests.length;
+      await assert.rejects(limited().login(), /rate limited/);
+      assert.equal(standIn.requests.length, before);
+    } finally { standIn.respond = null; }
+  });
 });
