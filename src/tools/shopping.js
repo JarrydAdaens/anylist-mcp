@@ -1,3 +1,4 @@
+import { STYLE_GUIDE_HINT } from '../style-guide.js';
 import { changeList } from '../lists.js';
 import { z } from "zod";
 import { textResponse, errorResponse } from "./helpers.js";
@@ -11,7 +12,7 @@ export const valid_categories = ["baby","bakery","beverages","breakfast-and-cere
   "wine-beer-spirits","other"];
 
 function buildDescription(stores) {
-  const base = `Manage AnyList shopping lists and items. Prefer find_items then save_items for grocery requests, duplicate names, quantities, package sizes, prices, barcodes and multiple stores. Actions:
+  const base = `${process.env.STYLE_GUIDE_FILE ? STYLE_GUIDE_HINT : ""} Manage AnyList shopping lists and items. Prefer find_items then save_items for grocery requests, duplicate names, quantities, package sizes, prices, barcodes and multiple stores. Actions:
 - create_list, rename_list, delete_list: Explicit list_name required. Use new_name to rename.
 - list_lists: Show all lists with item counts
 - list_items: Show items on a list (grouped by category)

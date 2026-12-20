@@ -1,3 +1,4 @@
+import { register as registerStyleGuide } from './style-guide.js';
 import { register as registerCategories } from './categories.js';
 import { register as registerHealth } from "./health.js";
 import { register as registerShopping } from "./shopping.js";
@@ -16,6 +17,7 @@ import { register as registerRecipeCollections } from "./recipe-collections.js";
  *   For HTTP: returns the per-user client from the session manager.
  */
 export function registerAllTools(server, getClient) {
+  if (process.env.STYLE_GUIDE_FILE) registerStyleGuide(server);
   registerHealth(server, getClient);
   registerShopping(server, getClient);
   registerItems(server, getClient);

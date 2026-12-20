@@ -385,6 +385,15 @@ class AnyListClient {
 
   // ===== RECIPES =====
 
+  async auditRecipes(name, rules, audit) {
+    const recipes = await this.client.getRecipes(true);
+    const targets = name ? [findByNameOrId(recipes, name)] : recipes;
+    if (!targets[0] && name) throw new Error('Recipe not found.');
+    return targets.map(recipe => ({
+      name: recipe.name, id: recipe.identifier, issues: audit(recipe, rules)
+    })).filter(r => r.issues.length);
+  }
+
   async getRecipes(searchQuery = null) {
     if (!this.client) {
       throw new Error('Not connected. Call connect() first.');

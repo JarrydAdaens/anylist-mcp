@@ -1,3 +1,4 @@
+import { STYLE_GUIDE_HINT } from '../style-guide.js';
 import { z } from "zod";
 import { textResponse, errorResponse } from "./helpers.js";
 import { createElicitationHelpers } from "./elicitation.js";
@@ -7,7 +8,7 @@ export function register(server, getClient) {
 
   server.registerTool("meal_plan", {
     title: "Meal Plan",
-    description: `Manage AnyList meal planning calendar. Actions:
+    description: `${process.env.STYLE_GUIDE_FILE ? STYLE_GUIDE_HINT : ""} Manage AnyList meal planning calendar. Actions:
 - list_events: Show all meal plan events (sorted by date)
 - list_labels: Show available labels (Breakfast, Lunch, Dinner, etc.) with IDs
 - create_event: Add a meal plan event for a date

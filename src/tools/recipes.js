@@ -1,3 +1,6 @@
+import { STYLE_GUIDE_HINT } from '../style-guide.js';
+import { auditRecipe } from '../style-audit.js';
+import { loadStyleGuide } from '../style-guide.js';
 import { z } from "zod";
 import { textResponse, errorResponse } from "./helpers.js";
 import { createElicitationHelpers } from "./elicitation.js";
@@ -23,17 +26,18 @@ export function register(server, getClient) {
 
   server.registerTool("recipes", {
     title: "Recipes",
-    description: `Manage AnyList recipes. Actions:
+    description: `${process.env.STYLE_GUIDE_FILE ? STYLE_GUIDE_HINT : ""} Manage AnyList recipes. Actions:
+- audit: Check recipe formatting and duplicates without writing. Optional name and configured rules.
 - list: Browse recipes (returns summaries: name, rating, times, servings). Use 'search' to filter.
-- get: Get full recipe details (ingredients, steps) by name
+- get: Get full recipe details (ingredients, steps) by name or ID
 - create: Create a new recipe
-- update: Partially update an existing recipe by name (only the fields you pass change; the rest are preserved). Pass new_name to rename it.
-- delete: Delete a recipe by name
+- update: Partially update an existing recipe by name or ID (only the fields you pass change; the rest are preserved). Pass new_name to rename it.
+- delete: Delete a recipe by name or ID
 - import_url: Import a recipe from a website URL (parses ingredients, steps, etc.)
 - normalize: Preview/parse a recipe from a URL or raw text without saving (set save=true to also save)`,
     inputSchema: {
-      action: z.enum(["list", "get", "create", "update", "delete", "import_url", "normalize"]).describe("The recipe action to perform"),
-      name: z.string().optional().describe("Recipe name (required for get, create, update, delete)"),
+      action: z.enum(["audit", "list", "get", "create", "update", "delete", "import_url", "normalize"]).describe("The recipe action to perform"),
+      name: z.string().optional().describe("Recipe name (or ID for existing recipes, required for get, create, update, delete)"),
       new_name: z.string().optional().describe("New name for the recipe (update only)"),
       search: z.string().optional().describe("Search query to filter recipes (list only)"),
       ingredients: z.array(z.object({
@@ -61,6 +65,11 @@ export function register(server, getClient) {
       const client = await getClient();
       await client.login();
       switch (action) {
+        case "audit": {
+          const rules = loadStyleGuide()?.rules ?? {};
+          const reports = await client.auditRecipes(name, rules, auditRecipe);
+          return { ...textResponse(JSON.stringify(reports)), structuredContent: { reports } };
+        }
         case "list": {
           const recipes = await client.getRecipes(search || null);
           if (recipes.length === 0) return textResponse(search ? `No recipes found matching "${search}".` : "No recipes found.");
