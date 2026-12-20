@@ -1,64 +1,79 @@
 import { describe, it, before, after, mock } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "fs";
-import { tmpdir } from "os";
-import path from "path";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { startAnyListStandIn } from "./anylist-stand-in.js";
 
-const dataDir = mkdtempSync(path.join(tmpdir(), "anylist-session-test-"));
-process.env.DATA_DIR = dataDir;
-process.env.SERVER_SECRET_KEY = "0".repeat(64);
-process.env.ANYLIST_SESSION_IDLE_MINUTES = "1";
+const waitFor = async (condition) => {
+  const deadline = Date.now() + 3000;
+  while (!condition()) {
+    if (Date.now() > deadline) throw new Error("timed out");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+};
 
-// db.js reads DATA_DIR at import time, so import after setting env.
-const { createUser, upsertAnyListCredentials } = await import("../src/http/db.js");
-const { getOrCreateSession, evictSession } = await import("../src/http/session-manager.js");
+describe("session manager", () => {
+  let getOrCreateSession, evictSession, IDLE_TIMEOUT_MS;
+  let standIn;
 
-let n = 0;
-function newUser() {
-  const id = `user-${++n}`;
-  createUser({ id, email: `${id}@example.com` });
-  upsertAnyListCredentials(id, { username: "u@example.com", password: "pw" });
-  return id;
-}
+  before(async () => {
+    standIn = await startAnyListStandIn();
+    process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "anylist-mcp-test-"));
+    // anylist-js saves its tokens in the home directory.
+    process.env.HOME = mkdtempSync(path.join(tmpdir(), "anylist-mcp-home-"));
+    process.env.SERVER_SECRET_KEY = "00".repeat(32);
+    const db = await import("../src/http/db.js");
+    db.createUser({ id: "user-a", email: "a@example.com" });
+    db.upsertAnyListCredentials("user-a", { username: "a@example.com", password: "pw", defaultListName: "Groceries" });
+    ({ getOrCreateSession, evictSession, IDLE_TIMEOUT_MS } = await import("../src/http/session-manager.js"));
+  });
 
-describe("session-manager", () => {
-  before(() => mock.timers.enable({ apis: ["setTimeout"] }));
   after(async () => {
-    mock.timers.reset();
+    await standIn.close();
     (await import("../src/http/db.js")).getDb().close();
-    rmSync(dataDir, { recursive: true, force: true });
+    rmSync(process.env.DATA_DIR, { recursive: true, force: true });
+    rmSync(process.env.HOME, { recursive: true, force: true });
   });
 
-  it("evictSession disconnects the client and the next call gets a new one", async () => {
-    const userId = newUser();
-    const client = await getOrCreateSession(userId);
-    const disconnect = mock.method(client, "disconnect", async () => {});
+  it("closes the websocket when a session is evicted", async () => {
+    const client = await getOrCreateSession("user-a");
+    await client.login();
+    await waitFor(() => standIn.openSockets() === 1);
 
-    evictSession(userId);
+    evictSession("user-a");
+    await waitFor(() => standIn.openSockets() === 0);
 
-    assert.equal(disconnect.mock.callCount(), 1);
-    assert.notEqual(await getOrCreateSession(userId), client);
-    evictSession(userId);
+    assert.equal(standIn.openSockets(), 0);
+    assert.notEqual(await getOrCreateSession("user-a"), client);
+    evictSession("user-a");
   });
 
-  it("disconnects the client when the idle timeout fires", async () => {
-    const userId = newUser();
-    const client = await getOrCreateSession(userId);
-    const disconnect = mock.method(client, "disconnect", async () => {});
+  it("refuses a new sign-in on an evicted session", async () => {
+    const client = await getOrCreateSession("user-a");
+    evictSession("user-a");
+    // A websocket opened now would have nothing left to close it.
+    await assert.rejects(client.login(), /closed/);
+    assert.equal(standIn.openSockets(), 0);
+  });
 
-    mock.timers.tick(60 * 1000);
-
-    assert.equal(disconnect.mock.callCount(), 1);
-    assert.notEqual(await getOrCreateSession(userId), client);
-    evictSession(userId);
+  it("closes the client when the idle timeout fires", async () => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    let client;
+    try {
+      client = await getOrCreateSession("user-a");
+      mock.timers.tick(IDLE_TIMEOUT_MS);
+    } finally {
+      mock.timers.reset();
+    }
+    await assert.rejects(client.login(), /closed/);
+    assert.notEqual(await getOrCreateSession("user-a"), client);
+    evictSession("user-a");
   });
 
   it("evicts a client that never connected without error", async () => {
-    const userId = newUser();
-    const client = await getOrCreateSession(userId);
-    assert.equal(client.client, null);
-
-    assert.doesNotThrow(() => evictSession(userId));
+    await getOrCreateSession("user-a");
+    assert.doesNotThrow(() => evictSession("user-a"));
   });
 
   it("ignores eviction of an unknown user", () => {

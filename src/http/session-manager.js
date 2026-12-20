@@ -1,11 +1,13 @@
 import AnyListClient from "../anylist-client.js";
 import { getAnyListCredentials } from "./db.js";
 
-const IDLE_TIMEOUT_MS =
+export const IDLE_TIMEOUT_MS =
   (parseInt(process.env.ANYLIST_SESSION_IDLE_MINUTES, 10) || 30) * 60 * 1000;
 
 // Map of userId → { client: AnyListClient, timer: NodeJS.Timeout }
 const sessions = new Map();
+// Map of userId → a credential change in progress; no session starts until it ends.
+const credentialChanges = new Map();
 
 /**
  * Get or create an AnyListClient for a user, keeping the connection alive.
@@ -16,6 +18,10 @@ const sessions = new Map();
  * @returns {Promise<AnyListClient>}
  */
 export async function getOrCreateSession(userId) {
+  while (credentialChanges.has(userId)) {
+    await credentialChanges.get(userId).catch(() => {});
+  }
+
   if (sessions.has(userId)) {
     const session = sessions.get(userId);
     resetIdleTimer(userId, session);
@@ -41,16 +47,41 @@ export async function getOrCreateSession(userId) {
 }
 
 /**
- * Evict a user's session immediately (e.g. after credential change).
+ * Run `change` (check and store new credentials) with the user's session
+ * closed. Sessions asked for meanwhile wait and then start with whatever
+ * credentials it stored. Concurrent changes for one user run one at a time.
+ */
+export async function changeCredentials(userId, change) {
+  while (credentialChanges.has(userId)) {
+    await credentialChanges.get(userId).catch(() => {});
+  }
+
+  const running = (async () => {
+    evictSession(userId);
+    try {
+      return await change();
+    } finally {
+      evictSession(userId);
+    }
+  })();
+  credentialChanges.set(userId, running);
+  try {
+    return await running;
+  } finally {
+    credentialChanges.delete(userId);
+  }
+}
+
+/**
+ * End a user's session now (credential change or idle timeout) and close its
+ * AnyList client's websocket. Calls already running on it finish.
  */
 export function evictSession(userId) {
   const session = sessions.get(userId);
-  if (session) {
-    clearTimeout(session.timer);
-    sessions.delete(userId);
-    // Close the AnyList websocket, otherwise it keeps refetching lists in the background.
-    session.client.disconnect().catch(() => {}); // disconnect() logs its own errors
-  }
+  if (!session) return;
+  clearTimeout(session.timer);
+  sessions.delete(userId);
+  session.client.close().catch(() => {}); // close() logs its own errors
 }
 
 function resetIdleTimer(userId, session) {

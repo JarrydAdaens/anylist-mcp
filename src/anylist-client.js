@@ -73,7 +73,21 @@ class AnyListClient {
     }
   }
 
-  async _authenticate(username, password) {
+  // Concurrent first calls share one sign-in; a second would leave its own
+  // websocket open with nothing to close it.
+  _authenticate(username, password) {
+    if (this._closed) {
+      return Promise.reject(new Error('This AnyList connection was closed; retry the request.'));
+    }
+    if (!this._signingIn) {
+      this._signingIn = this._signIn(username, password).finally(() => {
+        this._signingIn = null;
+      });
+    }
+    return this._signingIn;
+  }
+
+  async _signIn(username, password) {
     const client = new AnyList({
       email: username,
       password,
@@ -782,7 +796,10 @@ class AnyListClient {
     }
   }
 
-  async disconnect() {
+  async close() {
+    this._closed = true;
+    // A sign-in still in progress would open a websocket after this returns.
+    await this._signingIn?.catch(() => {});
     if (this.client) {
       try {
         await this.client.teardown();
@@ -791,6 +808,10 @@ class AnyListClient {
         throw wrappedError;
       }
     }
+  }
+
+  async disconnect() {
+    await this.close();
     this.client = null;
     this.targetList = null;
   }

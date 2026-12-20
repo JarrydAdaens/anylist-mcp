@@ -74,4 +74,30 @@ describe('AnyListClient against a stand-in AnyList', () => {
     assert.deepEqual(list.items.map((i) => i.name), ['Milk']);
   });
 
+  it('shares one sign-in between concurrent first calls', async () => {
+    standIn.tokensIssued = 0;
+    standIn.sockets = [];
+    const client = newClient();
+
+    await Promise.all([client.connect('Groceries'), client.login(), client.connect('Groceries')]);
+
+    assert.equal(standIn.tokensIssued, 1);
+    await waitFor(() => standIn.openSockets() === 1);
+    assert.equal(standIn.sockets.length, 1);
+    await client.disconnect();
+    await waitFor(() => standIn.openSockets() === 0);
+  });
+
+  it('closes a sign-in that finishes after disconnect', async () => {
+    standIn.sockets = [];
+    const client = newClient();
+
+    const signingIn = client.login();
+    await client.disconnect();
+    await signingIn;
+
+    assert.equal(client.client, null);
+    await waitFor(() => standIn.openSockets() === 0);
+  });
+
 });
