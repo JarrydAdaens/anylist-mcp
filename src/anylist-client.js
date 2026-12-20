@@ -557,7 +557,7 @@ class AnyListClient {
       throw new Error('Not connected. Call connect() first.');
     }
     try {
-      const recipes = await this.client.getRecipes();
+      const recipes = await this.client.getRecipes(true);
       const matches = recipes.filter(r => r.name && r.name.toLowerCase() === recipeName.toLowerCase());
       if (matches.length === 0) {
         throw new Error(`Recipe "${recipeName}" not found`);
@@ -618,7 +618,7 @@ class AnyListClient {
       throw new Error('Not connected. Call connect() first.');
     }
     try {
-      const recipes = await this.client.getRecipes();
+      const recipes = await this.client.getRecipes(true);
       const recipe = recipes.find(r => r.name && r.name.toLowerCase() === recipeName.toLowerCase());
       if (!recipe) {
         throw new Error(`Recipe "${recipeName}" not found`);
@@ -698,7 +698,7 @@ class AnyListClient {
       throw new Error('Not connected. Call connect() first.');
     }
     try {
-      const events = await this.client.getMealPlanningCalendarEvents();
+      const events = await this.client.getMealPlanningCalendarEvents(true);
       const event = events.find(e => e.identifier === eventId);
       if (!event) {
         throw new Error(`Meal plan event "${eventId}" not found`);
@@ -762,8 +762,7 @@ class AnyListClient {
       // time: it re-derives from the blob this call just fetched, for free,
       // instead of a stale array left over from an earlier, unrelated call.
       const collections = await this.client.getRecipeCollections(true);
-      this.client.recipes = null;
-      const recipes = await this.client.getRecipes();
+      const recipes = await this.client.getRecipes(false);
       return collections.map(c => ({
         identifier: c.identifier,
         name: c.name,
@@ -785,7 +784,7 @@ class AnyListClient {
     try {
       const recipeIds = [];
       if (recipeNames.length > 0) {
-        const recipes = await this.client.getRecipes();
+        const recipes = await this.client.getRecipes(true);
         for (const rName of recipeNames) {
           const r = recipes.find(r => r.name && r.name.toLowerCase() === rName.toLowerCase());
           if (r) recipeIds.push(r.identifier);
@@ -804,7 +803,7 @@ class AnyListClient {
       throw new Error('Not connected. Call connect() first.');
     }
     try {
-      const collections = await this.client.getRecipeCollections();
+      const collections = await this.client.getRecipeCollections(true);
       const collection = collections.find(c => c.name && c.name.toLowerCase() === name.toLowerCase());
       if (!collection) throw new Error(`Recipe collection "${name}" not found`);
       await collection.delete();
