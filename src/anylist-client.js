@@ -2,6 +2,11 @@ import AnyList from '../.anylist-client/index.js';
 import { saveItems } from './shopping-items.js';
 import { normalizeRecipe } from './recipe-normalizer.js';
 
+/** A Date's local calendar day as YYYY-MM-DD. */
+function localDateString(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 class AnyListClient {
   /**
    * @param {{ username?: string, password?: string, defaultListName?: string }} [credentials]
@@ -672,6 +677,10 @@ class AnyListClient {
     }
     try {
       const eventObj = { date: new Date(`${date}T12:00:00`) };
+      // Date parsing rolls 2026-02-30 over to March; only a round trip shows it.
+      if (Number.isNaN(eventObj.date.getTime()) || localDateString(eventObj.date) !== date) {
+        throw new Error(`Invalid date "${date}"; use YYYY-MM-DD`);
+      }
       if (title) eventObj.title = title;
       if (recipeId) eventObj.recipeId = recipeId;
       if (labelId) eventObj.labelId = labelId;

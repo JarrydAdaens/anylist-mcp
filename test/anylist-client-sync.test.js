@@ -137,4 +137,14 @@ describe('AnyListClient against a stand-in AnyList', () => {
     }
   });
 
+  it('sends no meal plan event for a date that is not YYYY-MM-DD', async () => {
+    standIn.requests = [];
+    const client = newClient();
+    await client.login();
+    for (const date of ['next friday', '2026-02-30', '2026-1-5']) {
+      await assert.rejects(() => client.createMealPlanEvent({ date, title: 'Soup' }), /Invalid date/);
+    }
+    assert.equal(standIn.requests.filter(r => r.url === '/data/meal-planning-calendar/update').length, 0);
+  });
+
 });
