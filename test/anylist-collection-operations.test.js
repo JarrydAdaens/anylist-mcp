@@ -43,6 +43,12 @@ describe('AnyListClient collection membership operations', () => {
   const posts = () => standIn.requests.filter(r => r.url === '/data/user-recipe-data/update');
   const sentOperations = (post) => pb.PBRecipeOperationList.decode(formPart(post.body, 'operations')).operations;
 
+  it('resolves members from the same snapshot as the collection', async () => {
+    client.client.recipes = [{ identifier: 'obsolete', name: 'Salad' }];
+    await client.addRecipesToCollection('Weeknight', ['Salad']);
+    assert.deepEqual(sentOperations(posts()[0])[0].recipeCollection.recipeIds, ['r-salad']);
+  });
+
   it('adds with one operation per recipe, each carrying only that recipe', async () => {
     const result = await client.addRecipesToCollection('weeknight', ['Salad', 'Pasta', 'Missing']);
     assert.deepEqual(result, { name: 'Weeknight', changed: ['Salad'], unchanged: ['Pasta'], notFound: ['Missing'] });

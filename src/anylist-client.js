@@ -878,6 +878,7 @@ class AnyListClient {
       // time: it re-derives from the blob this call just fetched, for free,
       // instead of a stale array left over from an earlier, unrelated call.
       const collections = await this.client.getRecipeCollections(true);
+      this.client.recipes = null;
       const recipes = await this.client.getRecipes(false);
       return collections.map(c => ({
         identifier: c.identifier,
@@ -924,6 +925,7 @@ class AnyListClient {
       // One fetch for both: getRecipes() re-derives from the response
       // getRecipeCollections(true) just fetched, as in getRecipeCollections().
       const collections = await this.client.getRecipeCollections(true);
+      this.client.recipes = null;
       const recipes = await this.client.getRecipes();
       const collection = findByNameOrId(collections, collectionName);
       if (!collection) throw new Error(`Recipe collection "${collectionName}" not found`);
@@ -987,6 +989,7 @@ class AnyListClient {
     }
     try {
       const collections = await this.client.getRecipeCollections(true);
+      this.client.recipes = null;
       const collection = findByNameOrId(collections, name);
       if (!collection) throw new Error(`Recipe collection "${name}" not found`);
       await collection.delete();
