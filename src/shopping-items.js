@@ -16,7 +16,7 @@ export async function snapshot(wrapper, listName) {
   const lists = client.lists.filter(l => same(l.name, name));
   if (lists.length !== 1) throw new Error('List missing or ambiguous: ' + name);
   const [list] = lists;
-  const raw = client._userData.shoppingListsResponse.newLists.find(l => l.identifier === list.identifier);
+  const raw = client._userData.shoppingLists.get(list.identifier);
   if (wrapper.targetList?.identifier === list.identifier) wrapper.targetList = list;
   return { list, items: raw.items };
 }

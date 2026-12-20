@@ -105,8 +105,7 @@ export function register(server, getClient) {
       const client = await getClient();
       switch (action) {
         case "list_lists": {
-          await client.login();
-          const lists = client.getLists();
+          const lists = await client.refreshLists();
           if (lists.length === 0) return textResponse("No lists found in the account.");
           const output = lists.map(l => `- ${l.name} (${l.uncheckedCount} unchecked items)`).join("\n");
           return textResponse(`Available lists (${lists.length}):\n${output}`);
@@ -114,8 +113,7 @@ export function register(server, getClient) {
         case "list_items": {
           let resolvedListName = list_name;
           if (!resolvedListName && !client.defaultListName) {
-            await client.login();
-            const lists = client.getLists();
+            const lists = await client.refreshLists();
             if (lists.length === 1) resolvedListName = lists[0].name;
             if (lists.length > 1) {
               resolvedListName = await elicitListName(lists);

@@ -74,6 +74,7 @@ export class MockAnyListClient {
     return true;
   }
 
+  async refreshLists() { await this.login(); return this.getLists(); }
   getLists() { return this._lists; }
   getStores() { return this._stores || []; }
 

@@ -4,12 +4,12 @@ import AnyList from '../.anylist-client/index.js';
 import AnyListClient from '../src/anylist-client.js';
 
 // Synthetic fixtures encoded with the pinned client's original protobufjs 5.0.3.
-const client = new AnyList({ email: 'test@example.invalid', password: 'test', credentialsFile: null });
+const client = new AnyList({ email: 'test@example.invalid', password: 'test', credentialsFile: null, userDataFile: null });
 const pb = client.protobuf;
 
 test('loads a legacy user response with an item and assigned store', async () => {
   const hex = '0a2f0a1d0a016c1a0947726f636572696573220d0a016d22044d696c6b82010173320e0a016c4a090a0173220453686f70';
-  client._userData = pb.PBUserDataResponse.decode(Buffer.from(hex, 'hex'));
+  client.client = { post: async () => ({ body: Buffer.from(hex, 'hex') }) };
   await client.getLists(false);
   const wrapper = new AnyListClient({ username: 'test', password: 'test' });
   wrapper.client = client;

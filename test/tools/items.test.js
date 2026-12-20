@@ -10,7 +10,7 @@ import { planEdits } from '../../src/shopping-items.js';
 
 async function fixture(t) {
   const wrapper = new AnyListClient({ username: 'fixture', password: 'unused', defaultListName: 'Groceries' });
-  const client = wrapper.client = new AnyList({ email: 'test@example.invalid', password: 'unused', credentialsFile: null });
+  const client = wrapper.client = new AnyList({ email: 'test@example.invalid', password: 'unused', credentialsFile: null, userDataFile: null });
   const pb = client.protobuf;
   const stores = [{ identifier: 'a', name: 'Shop' }, { identifier: 'b', name: 'Market' }];
   const items = [{ identifier: 'i', name: 'Milk', checked: true, details: 'Full cream',

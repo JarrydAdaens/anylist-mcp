@@ -31,17 +31,9 @@ class AnyListClient {
       throw error;
     }
 
-    // If already connected to the same list, skip reconnection
-    if (this.client && this.targetList && this.targetList.name === targetListName) {
-      return true;
-    }
-
     try {
-      // Create AnyList client if not already authenticated
-      if (!this.client) {
-        await this._authenticate(username, password);
-      }
-
+      if (!this.client) await this._authenticate(username, password);
+      else await this.client.getLists(true);
       // Find the target list
       this.targetList = this.client.getListByName(targetListName);
 
@@ -51,7 +43,7 @@ class AnyListClient {
       }
 
 
-      return true;
+      return this.targetList;
 
     } catch (error) {
       const wrappedError = new Error(`Failed to connect to AnyList: ${error.message}`);
@@ -85,7 +77,7 @@ class AnyListClient {
     const client = new AnyList({
       email: username,
       password,
-      credentialsFile: null
+      credentialsFile: null, userDataFile: null
     });
 
     // A rejected initial sync must not leave a socket reconnecting in the background.
@@ -98,6 +90,12 @@ class AnyListClient {
   getAvailableListNames() {
     if (!this.client || !this.client.lists) return [];
     return this.client.lists.map(list => list.name);
+  }
+
+  async refreshLists() {
+    if (this.client) await this.client.getLists(true);
+    else await this.login();
+    return this.getLists();
   }
 
   getLists() {
@@ -272,25 +270,8 @@ class AnyListClient {
   }
 
   _buildCategoryMap() {
-    const categoryMap = {};
-    try {
-      // Access the raw user data from the client to get category groups
-      const userData = this.client._userData;
-      if (userData && userData.shoppingListsResponse && userData.shoppingListsResponse.categoryGroupResponses) {
-        for (const groupResponse of userData.shoppingListsResponse.categoryGroupResponses) {
-          if (groupResponse.categoryGroup && groupResponse.categoryGroup.categories) {
-            for (const category of groupResponse.categoryGroup.categories) {
-              if (category.identifier && category.name) {
-                categoryMap[category.identifier] = category.name;
-              }
-            }
-          }
-        }
-      }
-    } catch {
-      // Some lists have no category metadata. Keep the entries already read.
-    }
-    return categoryMap;
+    return Object.fromEntries((this.targetList.categoryGroups ?? [])
+      .flatMap(group => group.categories.map(c => [c.identifier, c.name])));
   }
 
   // ===== STORES =====
