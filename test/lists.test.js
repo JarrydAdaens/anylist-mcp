@@ -1,3 +1,4 @@
+import AnyListClient from '../src/anylist-client.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { changeList } from '../src/lists.js';
@@ -29,4 +30,18 @@ test('create, rename and confirmed removal target the same list ID', async () =>
   assert.equal(api.lists.length, 1);
   await changeList(client, 'delete_list', 'Office', null, () => true);
   assert.equal(api.lists.length, 0);
+});
+
+test('store creation rejects duplicates and checks the new store ID', async () => {
+  const client = new AnyListClient();
+  client.client = { protobuf: pb, uid: 'u' };
+  const list = client.targetList = { identifier: 'l', name: 'Home', stores: [{ name: 'Local' }] };
+  client.connect = async () => list;
+  list._postCategoryOps = async ([op]) => {
+    const write = pb.PBListOperation.decode(op.toBuffer());
+    assert.equal(write.metadata.handlerId, 'new-store');
+    list.stores.push(write.updatedStore);
+  };
+  await assert.rejects(client.createStore('LOCAL'), /unique/);
+  assert.equal((await client.createStore('Bakery')).name, 'Bakery');
 });

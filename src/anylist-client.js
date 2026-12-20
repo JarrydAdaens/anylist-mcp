@@ -357,30 +357,24 @@ class AnyListClient {
   }
 
   async createStore(storeName) {
-    if (!this.targetList) {
-      throw new Error('Not connected to any list. Call connect() first.');
+    const name = storeName?.trim();
+    const list = this.targetList;
+    const stores = this.getStores();
+    if (!name || stores.some(s => s.name.trim().toLowerCase() === name.toLowerCase())) {
+      throw new Error('Provide a unique store name.');
     }
-    try {
-      const store = await this.targetList.createStore(storeName);
-      return store;
-    } catch (error) {
-      throw new Error(`Failed to create store "${storeName}": ${error.message}`);
-    }
-  }
-
-  async deleteStore(storeName) {
-    if (!this.targetList) {
-      throw new Error('Not connected to any list. Call connect() first.');
-    }
-    const store = this.targetList.findStoreByName(storeName);
-    if (!store) {
-      throw new Error(`Store "${storeName}" not found`);
-    }
-    try {
-      await this.targetList.deleteStore(store.identifier);
-    } catch (error) {
-      throw new Error(`Failed to delete store "${storeName}": ${error.message}`);
-    }
+    const id = uuid();
+    const op = new this.client.protobuf.PBListOperation({
+      metadata: { operationId: uuid(), handlerId: 'new-store', userId: this.client.uid, operationClass: 1 },
+      listId: list.identifier,
+      updatedStore: { identifier: id, listId: list.identifier, name,
+        sortIndex: stores.reduce((max, s) => Math.max(max, s.sortIndex ?? -1), -1) + 1 }
+    });
+    await list._postCategoryOps([op]);
+    const fresh = await this.connect(list.name);
+    const saved = fresh.stores.find(s => s.identifier === id);
+    if (fresh.identifier !== list.identifier || saved?.name !== name) throw new Error('Store creation unverified.');
+    return saved;
   }
 
   // ===== RECIPES =====

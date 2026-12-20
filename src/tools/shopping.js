@@ -24,6 +24,7 @@ function buildDescription(stores) {
 - delete_item: Permanently remove an item from a list
 - get_favorites: Get favorite items for a list
 - get_recents: Get recently added items for a list
+- create_store: Create a store with store_name
 - list_stores: list stores available for the list (if any)`;
   if (!stores || stores.length === 0) return base;
   const storeList = stores.map(s => s.name).join(', ');
@@ -79,7 +80,7 @@ export function register(server, getClient) {
     description: buildDescription([]),
     inputSchema: {
       action: z.enum(["create_list", "rename_list", "delete_list", "list_lists", "list_items", "add_item", "add_items",
-        "set_item_store", "check_item", "uncheck_item", "delete_item", "get_favorites", "get_recents", "list_stores"]).describe("The shopping action to perform"),
+        "set_item_store", "check_item", "uncheck_item", "delete_item", "get_favorites", "get_recents", "create_store", "list_stores"]).describe("The shopping action to perform"),
       new_name: z.string().trim().min(1).optional(),
       list_name: z.string().optional().describe("Name of the list (defaults to configured default list)"),
       name: z.string().optional().describe("Item name (required for add_item, set_item_store, check_item, uncheck_item, delete_item)"),
@@ -98,7 +99,7 @@ export function register(server, getClient) {
       include_checked: z.boolean().optional().describe("Include checked-off items (list_items only, default false)"),
       include_notes: z.boolean().optional().describe("Include notes for each item (list_items only, default false)"),
       category: z.enum(valid_categories).optional().describe("Category for the item (add_item only, defaults to 'other')"),
-      store_name: z.string().optional().describe("Store to assign to this item (add_item and set_item_store only; omit or leave blank to clear)"),
+      store_name: z.string().optional().describe("Store to assign to this item (create_store, add_item and set_item_store; omit or leave blank to clear)"),
     }
   }, async (params) => {
     const { action, list_name, name, quantity, notes, include_checked, include_notes, category } = params;
@@ -247,6 +248,11 @@ export function register(server, getClient) {
           if (items.length === 0) return textResponse(`No recent items for list "${client.targetList.name}".`);
           const list = items.map(i => `- ${i.name}${i.details ? ` [${i.details}]` : ''}`).join('\n');
           return textResponse(`Recent items for "${client.targetList.name}" (${items.length}):\n${list}`);
+        }
+        case "create_store": {
+          await client.connect(list_name, elicitListName);
+          const store = await client.createStore(params.store_name);
+          return textResponse('Created store ' + store.name);
         }
         case "list_stores": {
           await client.connect(list_name, elicitListName);
