@@ -72,3 +72,20 @@ test('refresh waits for an in-flight sync after its stale flag clears', async ()
   await read;
   assert.equal(done, true);
 });
+
+test('a native recipe save carries one complete operation', async () => {
+  const api = new AnyList({ email: 'test', password: 'test', credentialsFile: null, userDataFile: null });
+  api.uid = 'u';
+  api.recipeDataId = 'd';
+  const { formPart } = await import('./anylist-stand-in.js');
+  let sent;
+  api.client = { post: async (_, { body }) => {
+    sent = pb.PBRecipeOperationList.decode(formPart(body.getBuffer(), 'operations'));
+  } };
+  const recipe = await api.createRecipe({ name: 'Soup', ingredients: [{ name: 'Stock', isHeading: true }] });
+  await recipe.save();
+  assert.equal(sent.operations.length, 1);
+  assert.equal(sent.operations[0].metadata.handlerId, 'save-recipe');
+  assert.equal(sent.operations[0].recipe.name, 'Soup');
+  assert.equal(sent.operations[0].recipe.ingredients[0].isHeading, true);
+});

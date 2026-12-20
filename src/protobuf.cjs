@@ -38,7 +38,10 @@ module.exports = function buildMessages(schema) {
         ctor.prototype[key] = null;
       }
       ctor.prototype['set' + key[0].toUpperCase() + key.slice(1)] = function (value) {
-        this[key] = value;
+        // The legacy Recipe and RecipeCollection clients pass one operation
+        // to a repeated setter. Modern protobufjs encodes only arrays.
+        this[key] = field.rule === 'repeated' && value != null && !Array.isArray(value)
+          ? [value] : value;
         return this;
       };
     }
