@@ -385,6 +385,39 @@ class AnyListClient {
 
   // ===== RECIPES =====
 
+  async ingredientLines(search, since) {
+    const recipes = await this.client.getRecipes(true);
+    const rows = [];
+    for (const r of recipes) {
+      if (since && !((r.creationTimestamp || r.timestamp) * 1000 >= Date.parse(since))) continue;
+      r.ingredients.forEach((line, index) => {
+        const item = line.toJSON();
+        if (!search || [item.name, item.rawIngredient, item.note].some(v => v?.toLowerCase().includes(search.toLowerCase()))) {
+          rows.push({ recipe_id: r.identifier, recipe_name: r.name, index, ...item });
+        }
+      });
+    }
+    return rows;
+  }
+
+  async editIngredientLines(changes) {
+    const groups = new Map();
+    for (const change of changes) {
+      if (!groups.has(change.recipe_id)) groups.set(change.recipe_id, []);
+      groups.get(change.recipe_id).push(change);
+    }
+    const saved = [];
+    for (const [id, edits] of groups) {
+      try {
+        await this.updateRecipe(id, { lineEdits: edits });
+        saved.push(id);
+      } catch (error) {
+        throw new Error('Saved recipe IDs: ' + JSON.stringify(saved) + '. Stopped at ' + id + ': ' + error.message);
+      }
+    }
+    return saved;
+  }
+
   async auditRecipes(name, rules, audit) {
     const recipes = await this.client.getRecipes(true);
     const targets = name ? [findByNameOrId(recipes, name)] : recipes;
@@ -645,6 +678,22 @@ class AnyListClient {
         }));
       }
 
+      if (fields.lineEdits) {
+        if (existing.identifier !== recipeName) throw new Error('Use a recipe ID.');
+        const used = new Set();
+        for (const change of fields.lineEdits) {
+          const line = merged.ingredients[change.index];
+          if (!line || (line.rawIngredient ?? '') !== change.match || used.has(change.index)) {
+            throw new Error('Repeated or stale line. Run list_ingredients again.');
+          }
+          used.add(change.index);
+          for (const key of ['quantity', 'name', 'note', 'isHeading']) {
+            if (change[key] !== undefined) line[key] = change[key];
+          }
+          line.rawIngredient = change.text ?? [line.quantity, line.name, line.note].filter(Boolean).join(' ');
+          if (!line.rawIngredient.trim()) throw new Error('Empty ingredient.');
+        }
+      }
       const recipe = await this.client.createRecipe(merged);
       await recipe.save();
       return { identifier: recipe.identifier, name: recipe.name };

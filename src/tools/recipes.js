@@ -27,6 +27,8 @@ export function register(server, getClient) {
   server.registerTool("recipes", {
     title: "Recipes",
     description: `${process.env.STYLE_GUIDE_FILE ? STYLE_GUIDE_HINT : ""} Manage AnyList recipes. Actions:
+- list_ingredients: Search ingredient lines by search and since (YYYY-MM-DD).
+- update_ingredients: Edit lines using recipe_id, index and match (current rawIngredient). Saves one recipe at a time.
 - audit: Check recipe formatting and duplicates without writing. Optional name and configured rules.
 - list: Browse recipes (returns summaries: name, rating, times, servings). Use 'search' to filter.
 - get: Get full recipe details (ingredients, steps) by name or ID
@@ -36,9 +38,15 @@ export function register(server, getClient) {
 - import_url: Import a recipe from a website URL (parses ingredients, steps, etc.)
 - normalize: Preview/parse a recipe from a URL or raw text without saving (set save=true to also save)`,
     inputSchema: {
-      action: z.enum(["audit", "list", "get", "create", "update", "delete", "import_url", "normalize"]).describe("The recipe action to perform"),
+      action: z.enum(["list_ingredients", "update_ingredients", "audit", "list", "get", "create", "update", "delete", "import_url", "normalize"]).describe("The recipe action to perform"),
       name: z.string().optional().describe("Recipe name (or ID for existing recipes, required for get, create, update, delete)"),
       new_name: z.string().optional().describe("New name for the recipe (update only)"),
+      since: z.iso.date().optional(),
+      changes: z.array(z.strictObject({
+        recipe_id: z.string().min(1), index: z.number().int().nonnegative(), match: z.string(),
+        text: z.string().trim().min(1).optional(), name: z.string().trim().min(1).optional(),
+        quantity: z.string().optional(), note: z.string().optional(), isHeading: z.boolean().optional()
+      }).refine(c => [c.text, c.name, c.quantity, c.note, c.isHeading].some(v => v !== undefined))).min(1).max(100).optional(),
       search: z.string().optional().describe("Search query to filter recipes (list only)"),
       ingredients: z.array(z.object({
         name: z.string().describe("Ingredient name, e.g. 'flour'. For a heading, the heading text, e.g. 'Sauce'"),
@@ -65,6 +73,14 @@ export function register(server, getClient) {
       const client = await getClient();
       await client.login();
       switch (action) {
+        case "list_ingredients": {
+          const lines = await client.ingredientLines(search, params.since);
+          return { ...textResponse(JSON.stringify(lines)), structuredContent: { lines } };
+        }
+        case "update_ingredients": {
+          if (!params.changes?.length) throw new Error('Specify changes.');
+          return textResponse(JSON.stringify({ saved: await client.editIngredientLines(params.changes) }));
+        }
         case "audit": {
           const rules = loadStyleGuide()?.rules ?? {};
           const reports = await client.auditRecipes(name, rules, auditRecipe);

@@ -36,3 +36,18 @@ it('rejects ambiguous lookups before saving', async () => {
   await assert.rejects(client.updateRecipe('PASTA', { note: 'x' }), /matches 2/);
   assert.deepEqual(saved, []);
 });
+
+it('edits exact ingredient lines without replacing their IDs or other rows', async () => {
+  const r = recipe('r', 'Soup');
+  r.ingredients = ['Soup', 'Salt'].map(name => ({ toJSON: () => ({ identifier: name, name, rawIngredient: name }) }));
+  const { client, saved } = clientWith([r]);
+  const [line] = await client.ingredientLines('sal');
+  assert.equal(line.index, 1);
+  const edit = { recipe_id: 'r', index: 1, match: 'Salt', quantity: '2 g' };
+  await assert.rejects(client.editIngredientLines([{ ...edit, match: 'Oil' }]), /stale/);
+  assert.deepEqual(saved, []);
+  await client.editIngredientLines([edit]);
+  assert.equal(saved[0].ingredients[1].identifier, 'Salt');
+  assert.equal(saved[0].ingredients[1].rawIngredient, '2 g Salt');
+  assert.equal(saved[0].ingredients[0].rawIngredient, 'Soup');
+});
