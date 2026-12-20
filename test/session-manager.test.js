@@ -23,8 +23,9 @@ function newUser() {
 
 describe("session-manager", () => {
   before(() => mock.timers.enable({ apis: ["setTimeout"] }));
-  after(() => {
+  after(async () => {
     mock.timers.reset();
+    (await import("../src/http/db.js")).getDb().close();
     rmSync(dataDir, { recursive: true, force: true });
   });
 

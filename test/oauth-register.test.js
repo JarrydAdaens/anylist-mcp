@@ -26,8 +26,9 @@ describe('OAuth dynamic client registration', () => {
     base = `http://127.0.0.1:${server.address().port}`;
   });
 
-  after(() => {
+  after(async () => {
     server?.close();
+    (await import("../src/http/db.js")).getDb().close();
     rmSync(dataDir, { recursive: true, force: true });
   });
 
