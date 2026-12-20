@@ -2,9 +2,12 @@ name: CI
 
 on:
   push:
-    branches: ['*']
+    branches: [jarryd/main, jarryd/develop]
   pull_request:
-    branches: [main]
+    branches: [jarryd/main, jarryd/develop]
+
+permissions:
+  contents: read
 
 jobs:
   test:

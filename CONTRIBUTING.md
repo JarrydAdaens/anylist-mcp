@@ -6,8 +6,9 @@ the workflow and the testing bar that every contribution is held to.
 ## Getting started
 
 ```bash
-git clone --recurse-submodules https://github.com/bobby060/anylist-mcp.git
+git clone --recurse-submodules https://github.com/JarrydAdaens/anylist-mcp.git
 cd anylist-mcp
+git switch jarryd/develop
 make install
 ```
 
@@ -16,12 +17,10 @@ make install
 
 ## Branches and commits
 
-- Branch from `main` using a `type/short-description` name, e.g. `feat/recipe-tags`,
-  `fix/item-quantities`, `doc/contrib-guidelines`.
+- Follow the [fork branch policy](docs/fork-policy.md). Branch from
+  `jarryd/develop` under `jarryd/`. Reserve `main` for the upstream mirror.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/)
-  (`feat:`, `fix:`, `chore:`, `ci:`, `docs:`, `test:`). Releases and the changelog
-  are generated from these prefixes by semantic-release, so the type matters:
-  `feat:` triggers a minor release, `fix:` a patch.
+  (`feat:`, `fix:`, `chore:`, `ci:`, `docs:`, `test:`).
 
 ## Testing requirements
 

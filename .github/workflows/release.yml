@@ -2,71 +2,51 @@ name: Release
 
 on:
   push:
-    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
 
 permissions:
-  contents: write
-  issues: write
+  contents: read
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node-version: [20.x, 24.x, 26.x]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: true
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: npm
-      - run: npm ci
-      - run: node --check src/server.js
-      - run: npm test
-
-  release:
-    needs: test
+  verify:
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
     runs-on: ubuntu-latest
     steps:
-      - name: Generate release token
-        id: app-token
-        uses: actions/create-github-app-token@v3
-        with:
-          app-id: ${{ secrets.RELEASE_APP_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           submodules: true
-          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24.x
           cache: npm
+      - name: Require an annotated release tag on the stable merge
+        run: |
+          test "$(git cat-file -t "$GITHUB_REF")" = tag
+          test "$(git rev-parse HEAD)" = "$(git rev-parse refs/remotes/origin/jarryd/main)"
+          git rev-parse --verify 'HEAD^2'
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
       - run: npm ci
-      - name: Semantic Release
+      - run: npm test
+      - run: npx --no-install mcpb pack
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle
+          path: anylist-mcp.mcpb
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: bundle
+      - name: Publish the existing tag and verified bundle
         env:
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: npm run release
-      - name: Get version
-        id: version
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
-      - name: Check if release was created
-        id: check
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: |
-          if gh release view "v${{ steps.version.outputs.version }}" &>/dev/null; then
-            echo "released=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "released=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Pack and upload MCPB bundle
-        if: steps.check.outputs.released == 'true'
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: |
-          npx mcpb pack
-          gh release upload "v${{ steps.version.outputs.version }}" anylist-mcp.mcpb --clobber
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" anylist-mcp.mcpb --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
