@@ -1,3 +1,4 @@
+import { changeList } from '../lists.js';
 import { z } from "zod";
 import { textResponse, errorResponse } from "./helpers.js";
 import { createElicitationHelpers } from "./elicitation.js";
@@ -11,6 +12,7 @@ export const valid_categories = ["baby","bakery","beverages","breakfast-and-cere
 
 function buildDescription(stores) {
   const base = `Manage AnyList shopping lists and items. Prefer find_items then save_items for grocery requests, duplicate names, quantities, package sizes, prices, barcodes and multiple stores. Actions:
+- create_list, rename_list, delete_list: Explicit list_name required. Use new_name to rename.
 - list_lists: Show all lists with item counts
 - list_items: Show items on a list (grouped by category)
 - add_item: Add an item to a list
@@ -75,8 +77,9 @@ export function register(server, getClient) {
     title: "Shopping Lists & Items",
     description: buildDescription([]),
     inputSchema: {
-      action: z.enum(["list_lists", "list_items", "add_item", "add_items",
+      action: z.enum(["create_list", "rename_list", "delete_list", "list_lists", "list_items", "add_item", "add_items",
         "set_item_store", "check_item", "uncheck_item", "delete_item", "get_favorites", "get_recents", "list_stores"]).describe("The shopping action to perform"),
+      new_name: z.string().trim().min(1).optional(),
       list_name: z.string().optional().describe("Name of the list (defaults to configured default list)"),
       name: z.string().optional().describe("Item name (required for add_item, set_item_store, check_item, uncheck_item, delete_item)"),
       items: z.array(z.union([
@@ -104,6 +107,10 @@ export function register(server, getClient) {
     try {
       const client = (await getClient()).forRequest();
       switch (action) {
+        case "create_list":
+        case "rename_list":
+        case "delete_list":
+          return textResponse(await changeList(client, action, list_name, params.new_name, elicitConfirmation));
         case "list_lists": {
           const lists = await client.refreshLists();
           if (lists.length === 0) return textResponse("No lists found in the account.");
