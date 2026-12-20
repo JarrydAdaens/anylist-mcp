@@ -11,6 +11,10 @@ export function register(server, getClient) {
   }, async ({ list_name }) => {
     try {
       const client = (await getClient()).forRequest();
+      if (!list_name && !client.defaultListName) {
+        const lists = await client.refreshLists();
+        return textResponse('Successfully connected to AnyList (' + lists.length + ' lists)');
+      }
       await client.connect(list_name);
       return textResponse(`Successfully connected to AnyList and found list: "${client.targetList.name}"`);
     } catch (error) {

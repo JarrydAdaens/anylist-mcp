@@ -44,6 +44,21 @@ describe('AnyListClient against a stand-in AnyList', () => {
     return client;
   };
 
+  it('honors stdio defaults and selects an only list without one', async () => {
+    const client = newClient();
+    client.defaultListName = null;
+    const selected = await client.connect();
+    assert.equal(selected.name, 'Groceries');
+    const old = process.env.ANYLIST_LIST_NAME;
+    try {
+      process.env.ANYLIST_LIST_NAME = 'Family';
+      assert.equal(newClient().defaultListName, 'Family');
+    } finally {
+      if (old === undefined) delete process.env.ANYLIST_LIST_NAME;
+      else process.env.ANYLIST_LIST_NAME = old;
+    }
+  });
+
   it('finds a list created after sign-in once AnyList pushes the change', async () => {
     lists().splice(1);
     const client = newClient();

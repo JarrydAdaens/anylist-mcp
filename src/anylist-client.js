@@ -50,25 +50,28 @@ class AnyListClient {
     return request;
   }
 
-  async connect(listName = null) {
+  async connect(listName = null, chooseList) {
     const username = this._username || process.env.ANYLIST_USERNAME;
     const password = this._password || process.env.ANYLIST_PASSWORD;
-    const targetListName = listName || this.defaultListName || process.env.ANYLIST_LIST_NAME;
+    let targetListName = listName || this.defaultListName || process.env.ANYLIST_LIST_NAME;
 
     if (!username || !password) {
       const error = new Error('Missing AnyList credentials. Provide username and password.');
       throw error;
     }
 
-    if (!targetListName) {
-      const error = new Error('No list name provided and no default list configured');
-      throw error;
-    }
-
     try {
       if (!this.client) await this._authenticate(username, password);
       else await this.client.getLists(true);
-      // Find the target list
+      if (!targetListName) {
+        const lists = this.getLists();
+        if (lists.length === 1) targetListName = lists[0].name;
+        else if (lists.length && chooseList) targetListName = await chooseList(lists);
+        else throw new Error('Specify list_name or configure a default list.');
+      }
+      if (this.client.lists.filter(l => l.name === targetListName).length > 1) {
+        throw new Error('Multiple lists share that name. Rename one in AnyList.');
+      }
       this.targetList = this.client.getListByName(targetListName);
 
       if (!this.targetList) {
