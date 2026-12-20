@@ -1,11 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { register, selectCategory } from '../../src/tools/categories.js';
+import { register, selectCategory, categoryGroups } from '../../src/tools/categories.js';
 import { createMockServer } from './helpers.js';
 
 test('category names resolve within a group and ambiguous edits fail', async () => {
   const group = identifier => ({ identifier, categories: [{ name: 'Fresh', categoryGroupId: identifier, identifier }] });
-  const list = { name: 'Home', identifier: 'l', categoryGroups: [group('a'), group('b')] };
+  const list = { name: 'Home', identifier: 'l', stores: [{ identifier: 's', name: 'Market' }], categoryGroups: [group('a'), group('b')] };
+  const filter = { storeIds: ['s'], listCategoryGroupId: 'b' };
+  const state = { listStoreFilters: new Map([['l', new Map([['f', filter]])]]) };
+  assert.deepEqual(categoryGroups(list, state).map(g => g.stores), [[], ['Market']]);
   assert.throws(() => selectCategory(list, 'fresh'), /ambiguous/);
   assert.equal(selectCategory(list, ' fresh ', 'b').identifier, 'b');
   const { server, handlers } = createMockServer();

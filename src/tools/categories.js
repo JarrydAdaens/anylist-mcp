@@ -5,6 +5,16 @@ import { createElicitationHelpers } from './elicitation.js';
 
 const key = s => s?.trim().toLowerCase();
 
+export function categoryGroups(list, state) {
+  const filters = [...(state?.listStoreFilters.get(list.identifier)?.values() ?? [])];
+  return list.categoryGroups.map(group => ({
+    ...group,
+    stores: list.stores.filter(store => filters.some(filter =>
+      filter.listCategoryGroupId === group.identifier && filter.storeIds.includes(store.identifier)
+    )).map(store => store.name)
+  }));
+}
+
 export function selectCategory(list, name, groupId) {
   const matches = list.categoryGroups.filter(g => !groupId || g.identifier === groupId)
     .flatMap(g => g.categories.filter(c => key(c.name) === key(name)));
@@ -20,14 +30,22 @@ export function register(server, getClient) {
     description: 'List category groups, create or rename a category, or assign an existing item by ID. Use group_id for lists with multiple groups.',
     inputSchema: {
       action: z.enum(['list_categories', 'create_category', 'rename_category', 'set_item_category']),
-      list_name: label, group_id: label, category_name: label, new_name: label, item_id: label
+      list_name: label, store_name: label, group_id: label, category_name: label, new_name: label, item_id: label
     }
-  }, async ({ action, list_name, group_id, category_name, new_name, item_id }) => {
+  }, async ({ action, list_name, store_name, group_id, category_name, new_name, item_id }) => {
     try {
       const client = (await getClient()).forRequest();
       const list = await client.connect(list_name, elicitListName);
+      const available = categoryGroups(list, client.client?._userData);
+      if (store_name) {
+        const selected = available.filter(g => g.stores.some(s => key(s) === key(store_name)));
+        if (selected.length !== 1 || (group_id && group_id !== selected[0].identifier)) {
+          throw new Error('Store has no unique matching category group.');
+        }
+        group_id = selected[0].identifier;
+      }
       if (action === 'list_categories') {
-        const data = { list_name: list.name, groups: list.categoryGroups };
+        const data = { list_name: list.name, groups: available.filter(g => !group_id || g.identifier === group_id) };
         return { ...textResponse(JSON.stringify(data)), structuredContent: data };
       }
       if (!category_name) throw new Error('Specify category_name.');
