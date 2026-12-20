@@ -21,3 +21,11 @@ replace('index.js', "protobuf.newBuilder({}).import(definitions).build('pcov.pro
 // anylist-js #23: a refresh must see the result of an ongoing sync.
 replace('index.js', 'this._userDataStale || !this._webSocketOpen',
   'this._userDataStale || !this._webSocketOpen || Boolean(this._userDataRequest)');
+
+// anylist-js #17. Membership operations apply to every ID in the payload.
+replace('recipe-collection.js', '_encode() {', '_encode(recipeIds = this.recipeIds) {');
+replace('recipe-collection.js', 'recipeIds: this.recipeIds,', 'recipeIds,');
+replace('recipe-collection.js', 'async performOperation(handlerId)', 'async performOperation(handlerId, recipeIds)');
+replace('recipe-collection.js', 'this._encode()', 'this._encode(recipeIds)');
+replace('recipe-collection.js', "this.performOperation('remove-recipes-from-collection')",
+  "this.performOperation('remove-recipes-from-collection', [recipeId])");

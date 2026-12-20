@@ -92,3 +92,16 @@ describe('AnyListClient collection membership operations', () => {
     assert.equal(posts().length, 0);
   });
 });
+
+it('the prepared library also sends only the removed member', async () => {
+  const { default: Collection } = await import('../.anylist-client/recipe-collection.js');
+  const client = { post: async (_, { body }) => {
+    const bytes = formPart(body.getBuffer(), 'operations');
+    const [op] = pb.PBRecipeOperationList.decode(bytes).operations;
+    assert.deepEqual(op.recipeCollection.recipeIds, ['one']);
+  } };
+  const collection = new Collection({ identifier: 'c', recipeIds: ['one', 'two'] },
+    { protobuf: pb, client, uid: 'u', recipeDataId: 'd' });
+  await collection.removeRecipe('one');
+  assert.deepEqual(collection.recipeIds, ['two']);
+});
