@@ -1,3 +1,4 @@
+import { registerRestricted } from './restricted.js';
 import { register as registerStyleGuide } from './style-guide.js';
 import { register as registerCategories } from './categories.js';
 import { register as registerHealth } from "./health.js";
@@ -16,7 +17,8 @@ import { register as registerRecipeCollections } from "./recipe-collections.js";
  *   For stdio: always returns the same singleton client.
  *   For HTTP: returns the per-user client from the session manager.
  */
-export function registerAllTools(server, getClient) {
+export function registerAllTools(server, getClient, profile = process.env.ANYLIST_PROFILE) {
+  if (profile && profile !== 'full') return registerRestricted(server, getClient, profile);
   if (process.env.STYLE_GUIDE_FILE) registerStyleGuide(server);
   registerHealth(server, getClient);
   registerShopping(server, getClient);
